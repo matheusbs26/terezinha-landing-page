@@ -30,7 +30,8 @@ function listFiles(dir, base = dir) {
 }
 
 // .css inclui o style.min.css: gerado pelo build, não pode ficar atrás do style.css.
-const isText = (file) => /\.(html|xml|txt|md|csv|css)$/.test(file);
+// .json inclui o tools/asset-versions.json (e o lastmod.json).
+const isText = (file) => /\.(html|xml|txt|md|csv|css|json)$/.test(file);
 
 test("os arquivos gerados commitados são idênticos à saída do build", (t) => {
   const copy = fs.mkdtempSync(path.join(os.tmpdir(), "terezinha-build-"));
@@ -47,6 +48,10 @@ test("os arquivos gerados commitados são idênticos à saída do build", (t) =>
 
   const created = [...after].filter((file) => !before.has(file));
   assert.deepEqual(created, [], "o build criou arquivos que não estão no repositório");
+
+  // E não apagou nenhum: uma versão de assets/v/ sumindo aqui seria apagada no deploy.
+  const removed = [...before].filter((file) => !after.has(file));
+  assert.deepEqual(removed, [], "o build apagou arquivos que estão no repositório");
 
   const outdated = [...before]
     .filter(isText)

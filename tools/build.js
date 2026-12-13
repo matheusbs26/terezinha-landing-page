@@ -14,8 +14,13 @@
  *   index.html                   grid de serviços, lista do rodapé e JSON-LD
  *   sitemap.xml, robots.txt
  *   assets/css/style.min.css     style.css sem comentários, com as fontes versionadas
- *   ?v=<hash> nos arquivos de assets/ citados por todas as páginas (inclusive
- *   index.html e politica-de-privacidade/, editadas à mão)
+ *   assets/v/<pasta>/<nome>.<hash>.<ext>
+ *                                cópia de cada arquivo de assets/ citado pelas
+ *                                páginas, com o hash do conteúdo no nome; as
+ *                                páginas (inclusive index.html e
+ *                                politica-de-privacidade/, editadas à mão)
+ *                                passam a citar essa cópia
+ *   tools/asset-versions.json    versões mantidas de cada arquivo (ver hashedAsset)
  *   docs/google-ads-sitelinks.md textos prontos para colar no Google Ads
  *   docs/google-ads-sitelinks.csv importação em massa pelo Google Ads Editor
  */
@@ -371,7 +376,7 @@ const GTAG = `<!-- Google tag (gtag.js) -->
  * são baixados quando a página tem um trecho que os usa.
  * O crossorigin é obrigatório: fonte é sempre pedida em modo CORS, e um
  * preload sem ele não é reaproveitado (a fonte seria baixada duas vezes).
- * O ?v= de cada arquivo é posto por versionAssets(), no fim do build.
+ * O nome com hash de cada arquivo é posto por versionAssets(), no fim do build.
  */
 const FONT_PRELOADS = ["assets/fonts/work-sans-latin.woff2", "assets/fonts/fraunces-latin.woff2"];
 const HEAD_ASSETS = [
@@ -1315,8 +1320,11 @@ function significantContent(html) {
     pick(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)
   ]
     .join("\n")
-    // O ?v= dos assets muda quando uma foto ou o CSS mudam, não o conteúdo.
+    // O hash dos assets muda quando uma foto ou o CSS mudam, não o conteúdo.
+    // A referência volta à forma de origem (assets/img/x.webp) antes do hash
+    // da página, para o lastmod não mudar só porque um asset mudou.
     .replace(/\?v=[0-9a-f]+/g, "")
+    .replace(/assets\/v\/([^"\s,]+?)\.[0-9a-f]{10}(\.[a-z0-9]+)/g, "assets/$1$2")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -1654,24 +1662,72 @@ const assetHash = (relativePath) =>
   crypto.createHash("sha256").update(fs.readFileSync(path.join(ROOT, relativePath))).digest("hex").slice(0, 10);
 
 /*
- * Versionamento ("cache busting"). Cada referência a um arquivo de assets/
- * ganha ?v=<hash do conteúdo>: quando o arquivo muda, a URL muda, e o
- * navegador e a Cloudflare buscam o novo na hora. Com isso esses arquivos
- * podem ficar em cache por um ano (regra de cache da Cloudflare, ver README),
- * sem risco de alguém ver um CSS antigo com um HTML novo.
+ * Versionamento ("cache busting") com o hash no NOME do arquivo.
+ *
+ * Cada arquivo de assets/ citado pelas páginas ganha uma cópia em assets/v/,
+ * com o hash do conteúdo no nome:
+ *     assets/css/style.min.css  →  assets/v/css/style.min.0a1b2c3d4e.css
+ * e as páginas passam a citar a cópia. Quando o arquivo muda, o nome muda.
+ *
+ * Por que no nome e não em ?v=: o CDN do GitHub Pages ignora a query string.
+ * Com ?v=, uma URL nova pedida antes do deploy recebia 200 com o arquivo
+ * ANTIGO, e a Cloudflare (com a regra de cache longo) guardaria isso por um
+ * mês. Com o hash no nome, esse pedido dá 404, que não é guardado, e a URL
+ * passa a funcionar sozinha depois do deploy. Só o que está em assets/v/ é
+ * imutável, e a regra de cache longo vale só para essa pasta (README).
+ *
+ * Os originais continuam onde estão: são eles que se editam. assets/v/ é
+ * saída do build, como o style.min.css.
+ *
+ * Versões antigas: quem está com o HTML anterior (cache de até 10 min, aba
+ * aberta) ainda pede os nomes antigos. Por isso o build mantém as
+ * KEEP_VERSIONS versões mais recentes de cada arquivo, registradas em
+ * tools/asset-versions.json, e apaga de assets/v/ o que não está no registro.
+ * Um arquivo que deixou de ser citado fica com as versões que tinha; para
+ * tirá-lo de vez, apague a entrada dele no registro e rode o build.
+ *
  * Só entram caminhos locais (relativos ou começando com /); URLs absolutas,
- * como a og:image e o logo do JSON-LD, ficam como estão.
+ * como a og:image e o logo do JSON-LD, e os ícones do site.webmanifest ficam
+ * sem hash, porque são citados por quem está fora do site.
  */
-const ASSET_REF = /^(\/?)(assets\/[^?#\s"]+?\.(?:css|js|woff2|webp|jpe?g|png))(?:\?v=[0-9a-f]+)?$/;
+const HASHED_DIR = "assets/v";
+const KEEP_VERSIONS = 3;
+const VERSIONS_FILE = path.join(ROOT, "tools", "asset-versions.json");
+const HASH_LEN = 10;
+const versions = fs.existsSync(VERSIONS_FILE) ? JSON.parse(fs.readFileSync(VERSIONS_FILE, "utf8")) : {};
+
+const ASSET_EXT = "css|js|woff2|webp|jpe?g|png";
+// Origem (assets/img/x.webp, com ou sem o ?v= antigo) ou cópia já versionada
+// (assets/v/img/x.<hash>.webp, como estão no disco o index.html e a política).
+const ASSET_REF = new RegExp(
+  `^(\\/?)(?:assets\\/v\\/([^?#\\s"]+?)\\.[0-9a-f]{${HASH_LEN}}\\.(${ASSET_EXT})|assets\\/((?!v\\/)[^?#\\s"]+?)\\.(${ASSET_EXT})(?:\\?v=[0-9a-f]+)?)$`
+);
+
+/** assets/<pasta>/<nome>.<ext> → assets/v/<pasta>/<nome>.<hash>.<ext>, com a cópia e o registro. */
+function hashedAsset(relativePath) {
+  const source = path.join(ROOT, relativePath);
+  if (!fs.existsSync(source)) throw new Error(`Arquivo citado não existe: ${relativePath}`);
+  const hash = assetHash(relativePath);
+  const ext = path.posix.extname(relativePath);
+  const target = `${HASHED_DIR}/${relativePath.slice("assets/".length, -ext.length)}.${hash}${ext}`;
+  const targetFile = path.join(ROOT, target);
+  if (!fs.existsSync(targetFile) || assetHash(target) !== hash) {
+    fs.mkdirSync(path.dirname(targetFile), { recursive: true });
+    fs.copyFileSync(source, targetFile);
+  }
+  const known = versions[relativePath] || [];
+  if (known[0] !== hash) versions[relativePath] = [hash, ...known.filter((h) => h !== hash)].slice(0, KEEP_VERSIONS);
+  return target;
+}
 
 function versionUrl(url) {
   const m = url.match(ASSET_REF);
   if (!m) return url;
-  if (!fs.existsSync(path.join(ROOT, m[2]))) throw new Error(`Arquivo citado não existe: ${m[2]}`);
-  return `${m[1]}${m[2]}?v=${assetHash(m[2])}`;
+  const source = m[2] ? `assets/${m[2]}.${m[3]}` : `assets/${m[4]}.${m[5]}`;
+  return `${m[1]}${hashedAsset(source)}`;
 }
 
-/** Aplica o ?v= em src, href, srcset e imagesrcset de uma página. */
+/** Troca, em src, href, srcset e imagesrcset, cada arquivo de assets/ pela cópia com hash. */
 function versionAssets(html) {
   return html.replace(/\s(src|href|srcset|imagesrcset)="([^"]*)"/g, (all, attr, value) => {
     const versioned = /srcset$/.test(attr)
@@ -1687,11 +1743,36 @@ function versionAssets(html) {
   });
 }
 
-/** style.min.css, com o ?v= de cada fonte citada no CSS. */
+/** Apaga de assets/v/ o que não está entre as versões mantidas e grava o registro. */
+function pruneHashedAssets() {
+  const dir = path.join(ROOT, HASHED_DIR);
+  const named = new RegExp(`^(.+)\\.([0-9a-f]{${HASH_LEN}})(\\.[a-z0-9]+)$`);
+  const walk = (d) =>
+    fs.existsSync(d)
+      ? fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]))
+      : [];
+  for (const file of walk(dir)) {
+    const rel = path.relative(dir, file).split(path.sep).join("/");
+    const m = rel.match(named);
+    const kept = m && (versions[`assets/${m[1]}${m[3]}`] || []).includes(m[2]);
+    if (!kept) {
+      fs.unlinkSync(file);
+      console.log(`  removido ${HASHED_DIR}/${rel}`);
+    }
+  }
+  const sorted = Object.fromEntries(Object.keys(versions).sort().map((k) => [k, versions[k]]));
+  fs.writeFileSync(VERSIONS_FILE, `${JSON.stringify(sorted, null, 2)}\n`);
+}
+
+/*
+ * style.min.css, com cada fonte citada pela cópia com hash. O caminho é
+ * absoluto (/assets/v/fonts/...) para valer tanto no style.min.css quanto na
+ * cópia dele em assets/v/css/, e é a mesma URL do preload das páginas.
+ */
 function minifiedCss() {
   const css = minifyCss(fs.readFileSync(path.join(ROOT, CSS_SOURCE), "utf8")).replace(
     /url\("\.\.\/fonts\/([^"?]+)"\)/g,
-    (all, font) => `url("../fonts/${font}?v=${assetHash(`assets/fonts/${font}`)}")`
+    (all, font) => `url("/${hashedAsset(`assets/fonts/${font}`)}")`
   );
   return `/* Gerado por tools/build.js a partir de style.css. Não edite este arquivo. */\n${css}\n`;
 }
@@ -1709,7 +1790,7 @@ function write(relativePath, content) {
 
 validate();
 
-// Antes das páginas: o ?v= do CSS nas páginas é o hash deste arquivo.
+// Antes das páginas: o nome do CSS citado nas páginas leva o hash deste arquivo.
 console.log("CSS:");
 write(CSS_OUTPUT, minifiedCss());
 
@@ -1730,7 +1811,7 @@ index = injectBlock(index, "footer-services", footerServices(null), "index.html"
 index = injectBlock(index, "jsonld", jsonLdTag(homeJsonLd()), "index.html");
 write("index.html", index);
 
-// Editada à mão, fora do build; aqui só recebe o ?v= dos assets.
+// Editada à mão, fora do build; aqui só recebe os nomes com hash dos assets.
 console.log("Política de privacidade:");
 const privacyPath = "politica-de-privacidade/index.html";
 write(privacyPath, fs.readFileSync(path.join(ROOT, privacyPath), "utf8"));
@@ -1742,5 +1823,8 @@ write("robots.txt", robots());
 console.log("Campanha:");
 write("docs/google-ads-sitelinks.md", sitelinksDoc());
 write("docs/google-ads-sitelinks.csv", sitelinksCsv());
+
+console.log("Assets versionados:");
+pruneHashedAssets();
 
 console.log(`\n${SERVICES.length} serviços gerados.`);
