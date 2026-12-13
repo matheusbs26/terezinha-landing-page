@@ -1771,7 +1771,7 @@ function pruneHashedAssets() {
       console.log(`  removido ${HASHED_DIR}/${rel}`);
     }
   }
-  const sorted = Object.fromEntries(Object.keys(versions).sort().map((k) => [k, versions[k]]));
+  const sorted = Object.fromEntries(Object.keys(versions).sort((x, y) => x.localeCompare(y)).map((k) => [k, versions[k]]));
   fs.writeFileSync(VERSIONS_FILE, `${JSON.stringify(sorted, null, 2)}\n`);
 }
 

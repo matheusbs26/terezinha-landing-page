@@ -25,7 +25,13 @@ const path = require("node:path");
 const crypto = require("node:crypto");
 
 const ROOT = path.join(__dirname, "..");
+// Só o site ou um servidor local: o script não deve servir para pedir outra URL qualquer.
+const ALLOWED = /^(https:\/\/terezinharamos\.com\.br|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/;
 const BASE = (process.argv[2] || "https://terezinharamos.com.br").replace(/\/$/, "");
+if (!ALLOWED.test(BASE)) {
+  console.error(`Endereço não aceito: ${BASE}. Use https://terezinharamos.com.br ou http://localhost:<porta>.`);
+  process.exit(2);
+}
 
 function htmlFiles(dir) {
   const skip = new Set(["node_modules", ".git", "contexto", "tools", "tests", "docs", ".playwright-mcp", ".venv-fontes"]);
