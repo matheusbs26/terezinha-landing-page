@@ -25,12 +25,14 @@ Este arquivo traz só as regras. Os detalhes estão em:
   por `node tools/build.js` a partir de `tools/services.js`. Edite a fonte, não
   a saída.
 - O CSS se edita em `assets/css/style.css`; o `style.min.css` é gerado. Depois
-  de mudar CSS, JS, fontes ou imagens de `assets/`, rode o build: ele atualiza
-  o `?v=<hash>` de cada arquivo em todas as páginas, inclusive na home e na
-  política de privacidade. Detalhes de desempenho em
-  [docs/desempenho.md](docs/desempenho.md).
-- Não pedir em produção uma URL `?v=` nova antes do deploy dela (a Cloudflare
-  guardaria o arquivo antigo). Depois do deploy, `node tools/check-deploy.js`.
+  de mudar CSS, JS, fontes ou imagens de `assets/`, rode o build: ele copia
+  cada arquivo para `assets/v/` com o hash no nome e atualiza a referência em
+  todas as páginas, inclusive na home e na política de privacidade. Commite
+  junto o que mudar em `assets/v/` e em `tools/asset-versions.json`; não edite
+  nada em `assets/v/`. Detalhes em [docs/desempenho.md](docs/desempenho.md).
+- Não pedir em produção um arquivo novo de `assets/v/` antes do deploy dele (a
+  Cloudflare guardaria o 404 por alguns minutos). Depois do deploy,
+  `node tools/check-deploy.js`.
 - Não alterar preços, dados do negócio, avaliações ou URLs sem pedido
   explícito. Não inventar resultados nem depoimentos.
 - Instagram oficial: só `@terezinhamassoterapia`.

@@ -1,0 +1,246 @@
+{
+  "assets/css/style.min.css": [
+    "3740d0ec9e",
+    "a80158dde3"
+  ],
+  "assets/fonts/fraunces-italic-latin-ext.woff2": [
+    "bbf614d45d"
+  ],
+  "assets/fonts/fraunces-italic-latin.woff2": [
+    "13cd664e0f"
+  ],
+  "assets/fonts/fraunces-latin-ext.woff2": [
+    "a147bdfa33"
+  ],
+  "assets/fonts/fraunces-latin.woff2": [
+    "b638e122e5"
+  ],
+  "assets/fonts/work-sans-latin-ext.woff2": [
+    "9f2fca570b"
+  ],
+  "assets/fonts/work-sans-latin.woff2": [
+    "6fb6b3565b"
+  ],
+  "assets/img/apple-touch-icon.png": [
+    "4ecb20d9ab"
+  ],
+  "assets/img/consultorio-detalhe-480w.webp": [
+    "17a96ef1a3"
+  ],
+  "assets/img/consultorio-detalhe-800w.webp": [
+    "bcf260e7c9"
+  ],
+  "assets/img/consultorio-detalhe.jpg": [
+    "8f21d05ada"
+  ],
+  "assets/img/consultorio-detalhe.webp": [
+    "3599d333b8"
+  ],
+  "assets/img/consultorio-espera-480w.webp": [
+    "14838d7d1c"
+  ],
+  "assets/img/consultorio-espera-800w.webp": [
+    "5e1e98a23e"
+  ],
+  "assets/img/consultorio-espera.jpg": [
+    "0bdfc5b49e"
+  ],
+  "assets/img/consultorio-espera.webp": [
+    "dfefb23734"
+  ],
+  "assets/img/consultorio-recepcao-480w.webp": [
+    "28558c10d5"
+  ],
+  "assets/img/consultorio-recepcao-800w.webp": [
+    "96118d5e6f"
+  ],
+  "assets/img/consultorio-recepcao.jpg": [
+    "17b1aaf4e3"
+  ],
+  "assets/img/consultorio-recepcao.webp": [
+    "9eaaa3c39f"
+  ],
+  "assets/img/consultorio-sala-480w.webp": [
+    "e2749b93cc"
+  ],
+  "assets/img/consultorio-sala-800w.webp": [
+    "3805ed2eae"
+  ],
+  "assets/img/consultorio-sala-clara-480w.webp": [
+    "e35c69b7a5"
+  ],
+  "assets/img/consultorio-sala-clara-800w.webp": [
+    "9c3075c427"
+  ],
+  "assets/img/consultorio-sala-clara.jpg": [
+    "4edf79dfb5"
+  ],
+  "assets/img/consultorio-sala-clara.webp": [
+    "b7bd12eb67"
+  ],
+  "assets/img/consultorio-sala-equipamentos-480w.webp": [
+    "3e2105819f"
+  ],
+  "assets/img/consultorio-sala-equipamentos-800w.webp": [
+    "9cd4a8106f"
+  ],
+  "assets/img/consultorio-sala-equipamentos.jpg": [
+    "fd685526ec"
+  ],
+  "assets/img/consultorio-sala-equipamentos.webp": [
+    "9a86803fba"
+  ],
+  "assets/img/consultorio-sala.jpg": [
+    "bf27fb4446"
+  ],
+  "assets/img/consultorio-sala.webp": [
+    "aa20f947b8"
+  ],
+  "assets/img/favicon-192.png": [
+    "659a700082"
+  ],
+  "assets/img/favicon-32.png": [
+    "f6b6c98703"
+  ],
+  "assets/img/logo-mark-112w.webp": [
+    "b4e3436190"
+  ],
+  "assets/img/logo-mark-160w.webp": [
+    "ebce1f0f20"
+  ],
+  "assets/img/logo-mark-224w.webp": [
+    "b6174a0a79"
+  ],
+  "assets/img/logo-mark.png": [
+    "e550e13705"
+  ],
+  "assets/img/logo-mark.webp": [
+    "fd33d11ef8"
+  ],
+  "assets/img/massage-1-1080w.webp": [
+    "61495e9a4b"
+  ],
+  "assets/img/massage-1-480w.webp": [
+    "cb46ae46fb"
+  ],
+  "assets/img/massage-1-800w.webp": [
+    "1263398407"
+  ],
+  "assets/img/massage-1.jpg": [
+    "aadcc7e8a3"
+  ],
+  "assets/img/massage-1.webp": [
+    "eaadbfb24a"
+  ],
+  "assets/img/massage-2-1080w.webp": [
+    "860c75cb3d"
+  ],
+  "assets/img/massage-2-480w.webp": [
+    "5daf841255"
+  ],
+  "assets/img/massage-2-800w.webp": [
+    "4f7ecbc19b"
+  ],
+  "assets/img/massage-2.jpg": [
+    "5ea390c037"
+  ],
+  "assets/img/massage-2.webp": [
+    "c46bc6387c"
+  ],
+  "assets/img/massage-3-1080w.webp": [
+    "f62a1ae8dd"
+  ],
+  "assets/img/massage-3-480w.webp": [
+    "7204953f3a"
+  ],
+  "assets/img/massage-3-800w.webp": [
+    "0af504a07e"
+  ],
+  "assets/img/massage-3.jpg": [
+    "a709d925ca"
+  ],
+  "assets/img/massage-3.webp": [
+    "a9d22b1526"
+  ],
+  "assets/img/massage-4-1080w.webp": [
+    "2d6b149c58"
+  ],
+  "assets/img/massage-4-480w.webp": [
+    "a9f50b1e41"
+  ],
+  "assets/img/massage-4-800w.webp": [
+    "7e46dd338b"
+  ],
+  "assets/img/massage-4.jpg": [
+    "06c2d73434"
+  ],
+  "assets/img/massage-4.webp": [
+    "01cc307049"
+  ],
+  "assets/img/massage-5-1080w.webp": [
+    "a341b2edf9"
+  ],
+  "assets/img/massage-5-480w.webp": [
+    "9ea177401f"
+  ],
+  "assets/img/massage-5-800w.webp": [
+    "dfdc487ebf"
+  ],
+  "assets/img/massage-5.jpg": [
+    "62f7e05cae"
+  ],
+  "assets/img/massage-5.webp": [
+    "61765f0296"
+  ],
+  "assets/img/portrait-about-1080w.webp": [
+    "b2fc329e6c"
+  ],
+  "assets/img/portrait-about-480w.webp": [
+    "ed4a70810d"
+  ],
+  "assets/img/portrait-about-800w.webp": [
+    "8bfc2847a7"
+  ],
+  "assets/img/portrait-about.jpg": [
+    "a33c32896b"
+  ],
+  "assets/img/portrait-about.webp": [
+    "9798b11746"
+  ],
+  "assets/img/portrait-laugh3-1080w.webp": [
+    "673fc8bd15"
+  ],
+  "assets/img/portrait-laugh3-480w.webp": [
+    "ae7cd47c66"
+  ],
+  "assets/img/portrait-laugh3-800w.webp": [
+    "2fdb758688"
+  ],
+  "assets/img/portrait-laugh3.jpg": [
+    "c8698529a5"
+  ],
+  "assets/img/portrait-laugh3.webp": [
+    "2ebea19b59"
+  ],
+  "assets/img/portrait-smile-1080w.webp": [
+    "35b75a35fe"
+  ],
+  "assets/img/portrait-smile-480w.webp": [
+    "1a9a133271"
+  ],
+  "assets/img/portrait-smile-800w.webp": [
+    "73d9087a00"
+  ],
+  "assets/img/portrait-smile.jpg": [
+    "58fc69e4f6"
+  ],
+  "assets/img/portrait-smile.webp": [
+    "3c80fa88cc"
+  ],
+  "assets/js/consent.js": [
+    "0450c3a797"
+  ],
+  "assets/js/script.js": [
+    "b1bd89acdf"
+  ]
+}

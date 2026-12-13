@@ -44,7 +44,8 @@ tools/
   lastmod.json    # hash do conteúdo + data da última mudança (lastmod)
   responsive-images.py  # gera as versões menores das fotos e do logo (Pillow)
   subset-fonts.py # reduz as fontes ao que o CSS usa (fontTools, fora do projeto)
-  check-deploy.js # depois do deploy: confere o hash de cada assets/...?v= no ar
+  asset-versions.json # versões mantidas de cada arquivo de assets/v/ (gerado)
+  check-deploy.js # depois do deploy: confere cada arquivo de assets/v/ no ar
 tests/            # npm test (build, SEO, desempenho e conversões), roda no CI
 _config.yml       # o que o GitHub Pages NÃO publica (README, docs/, tools/…)
 CNAME             # domínio personalizado do GitHub Pages
@@ -91,12 +92,13 @@ Depois de cada merge na `main`:
 1. Espere o build do Pages terminar (aba **Actions** → *pages build and
    deployment*).
 2. Não é preciso purgar o cache por causa de CSS, JS, fontes ou imagens: toda
-   página cita esses arquivos com `?v=<hash>`, e uma versão nova é uma URL
-   nova (veja [Cache](#cache)). Purgue só se mudar um arquivo citado sem
-   `?v=`: `site.webmanifest`, `og-image.jpg` e o `logo-mark.png` do JSON-LD.
-   Se mudou CSS, JS, fonte ou imagem, rode `node tools/check-deploy.js` (só
-   depois do build do Pages): ele confere se cada `?v=` no ar entrega o
-   arquivo certo.
+   página cita a cópia de cada um em `assets/v/`, com o hash do conteúdo no
+   nome, e uma versão nova é um arquivo novo (veja [Cache](#cache)). Purgue
+   só se mudar um arquivo citado sem hash: `site.webmanifest`, `og-image.jpg`
+   e o `logo-mark.png` do JSON-LD. Se mudou CSS, JS, fonte ou imagem, rode
+   `node tools/check-deploy.js` (só depois do build do Pages; antes ele se
+   recusa): ele confere se cada arquivo de `assets/v/` no ar tem o conteúdo
+   que o nome diz.
 3. Confira produção contra a `main` com `curl`, sem user-agent de navegador,
    por exemplo:
    `curl -s https://terezinharamos.com.br/ | diff - index.html`.
@@ -130,82 +132,87 @@ Regras:
 - **HTML:** o GitHub envia `Cache-Control: max-age=600`, e a Cloudflare não
   guarda HTML (`cf-cache-status: DYNAMIC`). Uma publicação aparece para todos
   em até ~10 min.
-- **CSS, JS, imagens e fontes:** as páginas citam cada arquivo de `assets/`
-  com `?v=<hash do conteúdo>`, posto pelo `node tools/build.js` (inclusive na
-  home e na política de privacidade, editadas à mão). Quando um arquivo muda,
-  o hash muda, e navegador e Cloudflare buscam a versão nova na hora. O
-  `npm test` falha se alguma página citar um hash desatualizado.
+- **CSS, JS, imagens e fontes:** o `node tools/build.js` copia cada arquivo
+  de `assets/` citado pelas páginas para `assets/v/`, com o hash do conteúdo
+  no nome (`assets/css/style.min.css` → `assets/v/css/style.min.<hash>.css`),
+  e as páginas citam a cópia (inclusive a home e a política de privacidade,
+  editadas à mão). Quando um arquivo muda, o nome muda, e navegador e
+  Cloudflare buscam a versão nova na hora. O `npm test` falha se alguma
+  página citar uma versão desatualizada.
+  - Os originais continuam em `assets/css`, `assets/js`, `assets/fonts` e
+    `assets/img`: são eles que se editam. `assets/v/` é saída do build.
+  - O build mantém as **3 últimas versões** de cada arquivo (registro em
+    `tools/asset-versions.json`), porque quem está com o HTML anterior (até
+    10 min) ainda pede os nomes antigos. O resto é apagado de `assets/v/`.
+    Um arquivo que deixou de ser citado fica com as versões que tinha; para
+    tirá-lo de vez, apague a entrada dele no registro e rode o build.
   - **Hoje** o navegador recebe `max-age=14400` (4 h), porque o "Browser
     Cache TTL" da zona sobrepõe os 10 min do GitHub. O PageSpeed aponta isso
     como "cache curto".
-  - A Cloudflare já guarda cada `?v=` como uma entrada separada (a query faz
-    parte da chave de cache: `?v=` novo dá `MISS`). O versionamento funciona
-    sem nenhuma mudança no painel.
-  - O CDN do GitHub, ao contrário, ignora a query: entrega o arquivo que
-    tiver para qualquer `?v=`. Por isso a regra abaixo só deve ser ligada com
-    o versionamento já publicado, e o `node tools/check-deploy.js` confere
-    cada deploy.
+  - Por que no nome e não em `?v=`: o CDN do GitHub ignora a query string.
+    Com `?v=`, uma URL nova pedida antes do deploy recebia 200 com o arquivo
+    **antigo**, e a regra abaixo guardaria isso por um mês. Com o hash no
+    nome, esse pedido dá 404, que a Cloudflare guarda só 3 min (e nada, com a
+    exceção 400–599 da regra). O `node tools/check-deploy.js` só pede os
+    arquivos depois de ver no ar a home com o mesmo CSS da local.
 
 #### Cache longo dos assets versionados (passo a passo)
 
-Quem administra a Cloudflare faz isto **depois** do merge e do deploy desta
-mudança. Antes disso as páginas no ar ainda citam os arquivos sem `?v=`, e a
-regra não teria efeito.
-
-> **Recomendação:** esperar a troca do `?v=` pelo hash no nome do arquivo
-> antes de ligar esta regra. Com `?v=`, um pedido feito antes do deploy
-> guardaria o arquivo antigo com o hash novo por um mês. Com o hash no nome,
-> esse pedido dá 404, que a exceção do passo 6 não guarda. Avaliação completa
-> em [docs/desempenho.md](docs/desempenho.md#hash-no-nome-do-arquivo-em-vez-de-v-avaliação).
-> Se a regra for ligada antes, siga à risca o `check-deploy.js` abaixo.
+Quem administra a Cloudflare faz isto **depois** do merge e do deploy da
+mudança para `assets/v/`. Antes disso as páginas no ar não citam nada dessa
+pasta, e a regra não teria efeito. A regra vale **só** para `assets/v/`, onde
+o conteúdo de cada URL nunca muda; os originais de `assets/` continuam com o
+cache de hoje. Avaliação em
+[docs/desempenho.md](docs/desempenho.md#hash-no-nome-do-arquivo-em-vez-de-v-avaliação).
 
 1. Confirmar que o deploy terminou: `node tools/check-deploy.js` deve
    terminar com "N arquivos conferidos" e sem `ERRO`.
 2. Cloudflare → zona `terezinharamos.com.br` → **Caching → Cache Rules →
    Create rule**.
-3. **Rule name:** `Assets versionados (?v=)`.
+3. **Rule name:** `Assets versionados (assets/v)`.
 4. **If incoming requests match… → Custom filter expression → Edit
    expression**, e colar:
 
    ```
-   (starts_with(http.request.uri.path, "/assets/") and http.request.uri.query contains "v=")
+   (starts_with(http.request.uri.path, "/assets/v/"))
    ```
 
-   Pelo construtor visual é o mesmo: *URI Path* · *starts with* · `/assets/`
-   **And** *URI Query String* · *contains* · `v=`.
+   Pelo construtor visual é o mesmo: *URI Path* · *starts with* ·
+   `/assets/v/`. (`starts_with` funciona no plano Free; regra por expressão
+   regular exigiria plano pago, por isso as cópias ficam numa pasta própria.)
 
 5. **Cache eligibility:** *Eligible for cache*.
 6. **Edge TTL:** *Ignore cache-control header and use this TTL* → **1 month**.
    (No plano Free o mínimo é 2 h; 1 mês é permitido.) Logo abaixo, em
    **Status code TTL** → *Add*: *Scope* **Range**, *From* **400**, *To*
-   **599**, *Duration* **No store**. Sem isso, um 404 ou um erro do GitHub
-   numa URL `?v=` ficaria guardado por um mês.
+   **599**, *Duration* **No store**. Sem isso, um 404 (nome pedido antes do
+   deploy) ou um erro do GitHub ficaria guardado por um mês.
 7. **Browser TTL:** *Override origin* → **1 year**.
 8. Deixar o resto como está (Cache key, Serve stale etc.). **Deploy**.
 9. Conferir (sem cache no navegador, ou com `curl`):
 
    ```
-   curl -sI "https://terezinharamos.com.br/$(grep -o 'assets/css/style.min.css?v=[0-9a-f]*' index.html | head -1)" | grep -i "cache-control\|cf-cache-status"
+   curl -sI "https://terezinharamos.com.br/$(grep -o 'assets/v/css/style.min.[0-9a-f]*.css' index.html | head -1)" | grep -i "cache-control\|cf-cache-status"
    ```
 
    Esperado: `cache-control: max-age=31536000` e, a partir da segunda
    requisição, `cf-cache-status: HIT`. O HTML continua `DYNAMIC` e
    `max-age=600`, e `/4z3k/` continua `DYNAMIC`.
 10. Opcional: **Caching → Configuration → Browser Cache TTL** → *Respect
-    Existing Headers*. Afeta só o que fica sem `?v=` (`site.webmanifest`,
+    Existing Headers*. Afeta só o que fica fora de `assets/v/` (`site.webmanifest`,
     `og-image.jpg` e o `logo-mark.png` do JSON-LD), que passa de 4 h para os
     10 min do GitHub. Não muda nada para os arquivos da regra.
 
 **A cada deploy que mude CSS, JS, fontes ou imagens:** rodar
-`node tools/check-deploy.js` **depois** que o Pages publicar (não antes: pedir
-uma URL nova antes do deploy faz a Cloudflare guardar o arquivo velho com o
-hash novo). Se acusar `ERRO`, purgar só as URLs listadas em **Caching →
-Configuration → Custom Purge → URL** (com o `?v=...` completo) e rodar de novo.
+`node tools/check-deploy.js` **depois** que o Pages publicar (antes, ele se
+recusa: a home no ar ainda cita outro CSS). Se acusar `ERRO`, purgar só as
+URLs listadas em **Caching → Configuration → Custom Purge → URL** e rodar de
+novo.
 
 **Para desfazer:** desligar a regra (botão ao lado dela em Cache Rules) e
-**Purge Everything**. Navegadores que já guardaram um `?v=` continuam com
-ele, o que não causa problema: o conteúdo daquela URL nunca muda, e a página
-nova cita o hash novo.
+**Purge Everything**. Navegadores que já guardaram um arquivo de `assets/v/`
+continuam com ele, o que não causa problema: o conteúdo daquela URL nunca
+muda, e a página nova cita o nome novo.
 
 - A rota `/4z3k/` não é cacheada (`private`, `DYNAMIC`).
 - **Rocket Loader precisa ficar desligado.** Ele reordena os scripts e quebra
@@ -307,8 +314,9 @@ node tools/build.js
 
 O `build.js` monta o `srcset` com as versões que existirem; sem elas a página
 continua usando só a original. Na home (editada à mão fora dos marcadores) o
-`srcset` das fotos é escrito direto no `index.html`. Em todas as páginas o
-build acrescenta o `?v=` de cada arquivo.
+`srcset` das fotos é escrito direto no `index.html` (com o caminho de
+origem, `assets/img/...`, ou o já versionado). Em todas as páginas o build
+troca cada arquivo pela cópia com hash em `assets/v/`.
 
 O logo sai em WebP sem perdas (112, 160 e 224 px e o original de 368 px): é
 uma arte de cores chapadas, e assim fica menor que no WebP com perdas.
@@ -317,9 +325,11 @@ uma arte de cores chapadas, e assim fica menor que no WebP com perdas.
 
 - Edite `assets/css/style.css` e rode `node tools/build.js`. O build gera o
   `assets/css/style.min.css` (sem comentários, ~6 KB comprimido em vez de
-  ~12 KB) e atualiza o `?v=` em todas as páginas. Não edite o `.min.css`.
+  ~12 KB), a cópia dele com hash em `assets/v/css/` e atualiza o nome em
+  todas as páginas. Não edite o `.min.css` nem nada em `assets/v/`.
 - Depois de mexer em `assets/js/script.js`, em fontes ou imagens, rode o build
-  pelo mesmo motivo (o `?v=` muda).
+  pelo mesmo motivo (o nome com hash muda). Commite junto o que o build criar
+  ou apagar em `assets/v/` e o `tools/asset-versions.json`.
 - As duas fontes da primeira tela (Work Sans e Fraunces latinas) são
   pré-carregadas no `<head>` de cada página. As faces "… Fallback" do CSS
   ajustam as fontes do sistema às medidas das do site, para a troca de fonte
@@ -354,7 +364,8 @@ node tools/build.js
 Isso reescreve as nove páginas, a `/agendar/`, a `404.html`, o grid de serviços e a lista do rodapé em
 `index.html` (entre os marcadores `<!-- services:start -->`, `<!-- footer-services:start -->`
 e `<!-- jsonld:start -->`), o `sitemap.xml`, o `robots.txt` e os dois arquivos
-em `docs/`, além do `style.min.css` e do `?v=` dos assets em todas as páginas.
+em `docs/`, além do `style.min.css` e das cópias com hash em `assets/v/` (com
+os nomes atualizados em todas as páginas).
 O script valida os limites de caracteres dos sitelinks do Google Ads e falha
 se algum texto passar do permitido.
 

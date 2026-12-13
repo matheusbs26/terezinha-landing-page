@@ -268,8 +268,8 @@ test("snippet do Clarity: não carrega com negado; carrega uma vez com aceite", 
 test("todas as páginas: consent.js antes do script.js, link no rodapé e Clarity com consentv2", () => {
   for (const page of PAGES) {
     const html = read(page);
-    const consent = html.search(/<script src="[./]*\/?assets\/js\/consent\.js\?v=[0-9a-f]{10}"><\/script>/);
-    const main = html.search(/<script src="[./]*\/?assets\/js\/script\.js\?v=[0-9a-f]{10}"/);
+    const consent = html.search(/<script src="\/?assets\/v\/js\/consent\.[0-9a-f]{10}\.js"><\/script>/);
+    const main = html.search(/<script src="\/?assets\/v\/js\/script\.[0-9a-f]{10}\.js"/);
     assert.ok(consent > 0, `${page}: consent.js`);
     assert.ok(main > consent, `${page}: consent.js vem antes do script.js`);
     assert.match(html, /<a href="\/politica-de-privacidade\/#cookies" data-consent-open>Preferências de cookies<\/a>/, page);

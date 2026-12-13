@@ -57,8 +57,9 @@ o que o PageSpeed apontou, o que se descobriu, o que mudou e o que ficou de fora
 - **Preload** das duas fontes latinas no `<head>`, com `crossorigin` e a mesma
   URL do CSS (o teste confere). No A/B, sem preload o FCP ficava ~280 ms pior.
 - **CSS minificado** (`style.min.css`, gerado pelo build).
-- **Versionamento** `?v=<hash>` em todo arquivo de `assets/` citado pelas
-  páginas, para permitir cache longo (veja o README, seção Cache).
+- **Versionamento** em todo arquivo de `assets/` citado pelas páginas, para
+  permitir cache longo (veja o README, seção Cache). Hoje com o hash no nome,
+  em `assets/v/`; antes era `?v=<hash>`.
 - **Logo** em WebP sem perdas, nas larguras que o celular e a tela retina
   realmente usam.
 
@@ -352,6 +353,29 @@ envenenamento deixa de ser possível por construção.
    `check-deploy.js` depois de cada um.
 4. Em qualquer caso, a regra deve ter a exceção **400–599 → No store**
    (README).
+
+
+#### Migração feita (PR do hash no nome)
+
+A recomendação 2 foi implementada:
+
+- `node tools/build.js` copia cada arquivo de `assets/` citado pelas páginas
+  para `assets/v/<pasta>/<nome>.<hash>.<ext>` e troca a referência nas
+  páginas (inclusive `srcset`, `imagesrcset` e os preloads). O `style.min.css`
+  cita as fontes por `/assets/v/fonts/<nome>.<hash>.woff2`, a mesma URL do
+  preload (a fonte continua sendo baixada uma vez só).
+- Uma pasta própria, e não o hash ao lado do original, porque a regra da
+  Cloudflare precisa só de `starts_with(..., "/assets/v/")`, disponível no
+  plano Free.
+- Versões antigas: as 3 últimas de cada arquivo ficam em `assets/v/`
+  (`tools/asset-versions.json`); o build apaga as mais velhas.
+- O `check-deploy.js` só faz os pedidos quando a home no ar já cita o mesmo
+  CSS que a local, e confere também as versões anteriores mantidas.
+- Medido no dia da migração: um nome pedido antes do deploy recebe **404**, e
+  a Cloudflare guarda esse 404 por **3 minutos** na borda (GitHub manda 404
+  sem `Cache-Control`). Com a exceção 400–599 da regra, nem isso.
+- Custo: `assets/v/` tem ~4,9 MB na primeira vez (quase tudo fotos, que
+  raramente mudam). Cada mudança de CSS acrescenta ~29 KB; de JS, ~6 KB.
 
 ## Rollback
 
