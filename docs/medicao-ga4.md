@@ -48,6 +48,12 @@ nesta ordem (coberto por `tests/conversion.test.js`):
   acesso a essa página aparece como visualização de `/agendar/`.
 - Sem `gtag` carregado (bloqueador de anúncios), o clique funciona e nada é
   enviado.
+- **Os dois eventos saem logo depois da próxima pintura**, não dentro do
+  clique, para não atrasar a resposta ao toque (INP: 304 → 136 ms no teste de
+  2026-12-12). Se a página for escondida antes (o WhatsApp abriu por cima) ou
+  descarregada, eles saem na hora, em `visibilitychange`/`pagehide`. Cada
+  envio sai de uma fila antes de rodar, então nunca vai duas vezes. Detalhes
+  em [desempenho.md](desempenho.md#2-clique-no-whatsapp-e-inp-aplicado).
 
 ## Google Tag Gateway (Cloudflare)
 
@@ -69,6 +75,12 @@ Cloudflare. O domínio aparece com status **Próprio** no Google Ads.
   comprimidos) mas não registra um segundo contêiner, então não duplica hits.
   - É ele que mede quando não há injeção: página 404, proxy desligado (por
     exemplo, para renovar o certificado da origem) ou integração desativada.
+  - Ele **não** cobre uma falha do próprio Gateway: com o bloco injetado e o
+    `/4z3k/` fora do ar, nada é medido (teste de 2026-12-12).
+  - Com o Gateway ativo, ele custa 196 KB e ~270 ms de script por página sem
+    enviar nada. Há uma proposta, ainda não aplicada, de carregá-lo só quando
+    não houver injeção:
+    [desempenho.md](desempenho.md#1-gtagjs-carregado-duas-vezes).
   - **Não troque o `src` dele para `/4z3k/`**: com o proxy desligado esse
     caminho vira 404 e a medição para.
   - **Não acrescente ao código o bloco que a Cloudflare injeta.**

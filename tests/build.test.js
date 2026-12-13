@@ -29,7 +29,8 @@ function listFiles(dir, base = dir) {
   });
 }
 
-const isText = (file) => /\.(html|xml|txt|md|csv)$/.test(file);
+// .css inclui o style.min.css: gerado pelo build, não pode ficar atrás do style.css.
+const isText = (file) => /\.(html|xml|txt|md|csv|css)$/.test(file);
 
 test("os arquivos gerados commitados são idênticos à saída do build", (t) => {
   const copy = fs.mkdtempSync(path.join(os.tmpdir(), "terezinha-build-"));

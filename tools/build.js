@@ -4,7 +4,8 @@
  *
  * O site continua sendo estático e sem build: tudo o que este script produz é
  * commitado no repositório e servido direto pelo GitHub Pages. Rode o script
- * apenas quando mexer no conteúdo dos serviços (tools/services.js):
+ * quando mexer no conteúdo dos serviços (tools/services.js), no CSS ou em
+ * qualquer arquivo de assets/ (fonte, imagem, script):
  *
  *     node tools/build.js
  *
@@ -12,6 +13,9 @@
  *   <slug>/index.html            página de cada técnica (destino dos sitelinks)
  *   index.html                   grid de serviços, lista do rodapé e JSON-LD
  *   sitemap.xml, robots.txt
+ *   assets/css/style.min.css     style.css sem comentários, com as fontes versionadas
+ *   ?v=<hash> nos arquivos de assets/ citados por todas as páginas (inclusive
+ *   index.html e politica-de-privacidade/, editadas à mão)
  *   docs/google-ads-sitelinks.md textos prontos para colar no Google Ads
  *   docs/google-ads-sitelinks.csv importação em massa pelo Google Ads Editor
  */
@@ -128,8 +132,9 @@ function webpFor(relativePath) {
   return webp !== relativePath && fs.existsSync(path.join(ROOT, webp)) ? webp : null;
 }
 
-/* Larguras das versões menores geradas por tools/responsive-images.py. */
-const RESPONSIVE_WIDTHS = [184, 480, 800, 1080];
+/* Larguras das versões menores geradas por tools/responsive-images.py
+   (112/160/224 são as do logo; 480/800/1080, as das fotos). */
+const RESPONSIVE_WIDTHS = [112, 160, 224, 480, 800, 1080];
 
 /**
  * srcset do WebP com as versões menores que existirem (<nome>-<largura>w.webp)
@@ -310,6 +315,25 @@ const GTAG = `<!-- Google tag (gtag.js) -->
     y = l.getElementsByTagName(r)[0]; y.parentNode.insertBefore(t, y);
   })(window, document, "clarity", "script", "yu0wghx01v");
 </script>`;
+
+/*
+ * CSS e fontes da primeira tela, iguais em todas as páginas (index.html e a
+ * política de privacidade repetem estas linhas à mão, com caminho relativo).
+ *
+ * As duas fontes latinas normais são as únicas que a primeira tela usa (corpo
+ * em Work Sans, H1 em Fraunces). Sem o preload o navegador só as descobria
+ * depois de baixar e ler o CSS: HTML → CSS → fonte era a cadeia crítica de
+ * ~890 ms apontada pelo PageSpeed. O itálico e o latin-ext ficam de fora: só
+ * são baixados quando a página tem um trecho que os usa.
+ * O crossorigin é obrigatório: fonte é sempre pedida em modo CORS, e um
+ * preload sem ele não é reaproveitado (a fonte seria baixada duas vezes).
+ * O ?v= de cada arquivo é posto por versionAssets(), no fim do build.
+ */
+const FONT_PRELOADS = ["assets/fonts/work-sans-latin.woff2", "assets/fonts/fraunces-latin.woff2"];
+const HEAD_ASSETS = [
+  `<link rel="stylesheet" href="/assets/css/style.min.css">`,
+  ...FONT_PRELOADS.map((f) => `<link rel="preload" href="/${f}" as="font" type="font/woff2" crossorigin>`)
+].join("\n");
 
 const header = () => `<header class="site-header" id="topo">
   <div class="container header-inner">
@@ -644,7 +668,7 @@ ${GTAG}
 <link rel="manifest" href="/site.webmanifest">
 <meta name="theme-color" content="#1b1a17">
 
-<link rel="stylesheet" href="/assets/css/style.css">
+${HEAD_ASSETS}
 <noscript><style>.reveal{opacity:1!important;transform:none!important}</style></noscript>
 
 ${preload}
@@ -1007,7 +1031,7 @@ ${GTAG}
 <link rel="manifest" href="/site.webmanifest">
 <meta name="theme-color" content="#1b1a17">
 
-<link rel="stylesheet" href="/assets/css/style.css">
+${HEAD_ASSETS}
 <noscript><style>.reveal{opacity:1!important;transform:none!important}</style></noscript>
 
 ${heroPreload(SCHEDULING.image)}
@@ -1247,6 +1271,8 @@ function significantContent(html) {
     pick(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)
   ]
     .join("\n")
+    // O ?v= dos assets muda quando uma foto ou o CSS mudam, não o conteúdo.
+    .replace(/\?v=[0-9a-f]+/g, "")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -1495,7 +1521,7 @@ ${GTAG}
 <link rel="manifest" href="/site.webmanifest">
 <meta name="theme-color" content="#1b1a17">
 
-<link rel="stylesheet" href="/assets/css/style.css">
+${HEAD_ASSETS}
 </head>
 <body data-service="(404)">
 
@@ -1534,17 +1560,114 @@ ${footer(null)}
 }
 
 /* ========================================================================== */
+/* CSS minificado e versionamento dos arquivos estáticos                       */
+/* ========================================================================== */
+
+/*
+ * style.css continua sendo o arquivo editado, com todos os comentários (eles
+ * explicam cada decisão de layout). O que as páginas carregam é style.min.css,
+ * gerado aqui: sem comentários e sem espaços sobrando, o único CSS da página
+ * (que bloqueia a renderização) cai de ~11,7 KB para ~6 KB comprimido.
+ */
+const CSS_SOURCE = "assets/css/style.css";
+const CSS_OUTPUT = "assets/css/style.min.css";
+
+/**
+ * Minificação conservadora: tira comentários e espaços em volta de { } ; , e
+ * junta o resto num espaço só. Não mexe em ":" (".hero :focus-visible" é
+ * diferente de ".hero:focus-visible") nem no conteúdo de strings.
+ */
+function minifyCss(css) {
+  let out = "";
+  let i = 0;
+  while (i < css.length) {
+    const ch = css[i];
+    if (ch === '"' || ch === "'") {
+      const end = css.indexOf(ch, i + 1);
+      if (end === -1) throw new Error(`${CSS_SOURCE}: string sem fechamento`);
+      out += css.slice(i, end + 1);
+      i = end + 1;
+    } else if (ch === "/" && css[i + 1] === "*") {
+      const end = css.indexOf("*/", i + 2);
+      if (end === -1) throw new Error(`${CSS_SOURCE}: comentário sem fechamento`);
+      i = end + 2;
+    } else if (/\s/.test(ch)) {
+      while (i < css.length && /\s/.test(css[i])) i++;
+      out += " ";
+    } else {
+      out += ch;
+      i++;
+    }
+  }
+  return out
+    .replace(/ ?([{};,]) ?/g, "$1")
+    .replace(/;}/g, "}")
+    .trim();
+}
+
+/** Hash curto do conteúdo do arquivo: muda só quando o arquivo muda. */
+const assetHash = (relativePath) =>
+  crypto.createHash("sha256").update(fs.readFileSync(path.join(ROOT, relativePath))).digest("hex").slice(0, 10);
+
+/*
+ * Versionamento ("cache busting"). Cada referência a um arquivo de assets/
+ * ganha ?v=<hash do conteúdo>: quando o arquivo muda, a URL muda, e o
+ * navegador e a Cloudflare buscam o novo na hora. Com isso esses arquivos
+ * podem ficar em cache por um ano (regra de cache da Cloudflare, ver README),
+ * sem risco de alguém ver um CSS antigo com um HTML novo.
+ * Só entram caminhos locais (relativos ou começando com /); URLs absolutas,
+ * como a og:image e o logo do JSON-LD, ficam como estão.
+ */
+const ASSET_REF = /^(\/?)(assets\/[^?#\s"]+?\.(?:css|js|woff2|webp|jpe?g|png))(?:\?v=[0-9a-f]+)?$/;
+
+function versionUrl(url) {
+  const m = url.match(ASSET_REF);
+  if (!m) return url;
+  if (!fs.existsSync(path.join(ROOT, m[2]))) throw new Error(`Arquivo citado não existe: ${m[2]}`);
+  return `${m[1]}${m[2]}?v=${assetHash(m[2])}`;
+}
+
+/** Aplica o ?v= em src, href, srcset e imagesrcset de uma página. */
+function versionAssets(html) {
+  return html.replace(/\s(src|href|srcset|imagesrcset)="([^"]*)"/g, (all, attr, value) => {
+    const versioned = /srcset$/.test(attr)
+      ? value
+          .split(",")
+          .map((candidate) => {
+            const [url, ...descriptor] = candidate.trim().split(/\s+/);
+            return [versionUrl(url), ...descriptor].join(" ");
+          })
+          .join(", ")
+      : versionUrl(value);
+    return ` ${attr}="${versioned}"`;
+  });
+}
+
+/** style.min.css, com o ?v= de cada fonte citada no CSS. */
+function minifiedCss() {
+  const css = minifyCss(fs.readFileSync(path.join(ROOT, CSS_SOURCE), "utf8")).replace(
+    /url\("\.\.\/fonts\/([^"?]+)"\)/g,
+    (all, font) => `url("../fonts/${font}?v=${assetHash(`assets/fonts/${font}`)}")`
+  );
+  return `/* Gerado por tools/build.js a partir de style.css. Não edite este arquivo. */\n${css}\n`;
+}
+
+/* ========================================================================== */
 /* Execução                                                                    */
 /* ========================================================================== */
 
 function write(relativePath, content) {
   const file = path.join(ROOT, relativePath);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, content);
+  fs.writeFileSync(file, relativePath.endsWith(".html") ? versionAssets(content) : content);
   console.log(`  ${relativePath}`);
 }
 
 validate();
+
+// Antes das páginas: o ?v= do CSS nas páginas é o hash deste arquivo.
+console.log("CSS:");
+write(CSS_OUTPUT, minifiedCss());
 
 console.log("Páginas de serviço:");
 SERVICES.forEach((s) => write(path.join(s.slug, "index.html"), servicePage(s)));
@@ -1556,14 +1679,17 @@ console.log("404:");
 write("404.html", notFoundPage());
 
 console.log("Home:");
-const indexPath = path.join(ROOT, "index.html");
-let index = fs.readFileSync(indexPath, "utf8");
+let index = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
 index = injectBlock(index, "services", homeServiceCards(), "index.html");
 index = injectBlock(index, "specials", homeSpecialCards(), "index.html");
 index = injectBlock(index, "footer-services", footerServices(null), "index.html");
 index = injectBlock(index, "jsonld", jsonLdTag(homeJsonLd()), "index.html");
-fs.writeFileSync(indexPath, index);
-console.log("  index.html");
+write("index.html", index);
+
+// Editada à mão, fora do build; aqui só recebe o ?v= dos assets.
+console.log("Política de privacidade:");
+const privacyPath = "politica-de-privacidade/index.html";
+write(privacyPath, fs.readFileSync(path.join(ROOT, privacyPath), "utf8"));
 
 console.log("SEO:");
 write("sitemap.xml", sitemap());

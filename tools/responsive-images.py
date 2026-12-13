@@ -40,15 +40,19 @@ STUDIO_PHOTOS = [
     "consultorio-detalhe",
 ]
 
-# O logo aparece com 46 px (cabeçalho) e 64 px (rodapé) de altura: a metade
-# do arquivo original (368 px) já cobre telas de densidade 3x.
-LOGO_WIDTHS = (184,)
+# O logo aparece com 53 px (cabeçalho) e 74 px (rodapé) de largura. 112 px
+# cobre o cabeçalho até densidade 2x, 160 px o cabeçalho em 3x e o rodapé em
+# 2x, 224 px o rodapé em 3x. É uma arte de cores chapadas: em WebP sem perdas
+# fica menor que no WebP com perdas (112 px: 4,4 KB contra 4,8 KB em q80) e
+# idêntico ao PNG. A fonte é o PNG, não o WebP, para não somar perdas.
+LOGO_WIDTHS = (112, 160, 224)
 
 QUALITY = 80
 
 
-def generate(name, widths):
-    source = IMG / f"{name}.webp"
+def generate(name, widths, source_ext="webp", lossless=False):
+    source = IMG / f"{name}.{source_ext}"
+    options = {"lossless": True} if lossless else {"quality": QUALITY}
     with Image.open(source) as im:
         for width in widths:
             if width >= im.width:
@@ -58,9 +62,20 @@ def generate(name, widths):
                 continue
             height = round(im.height * width / im.width)
             im.resize((width, height), Image.LANCZOS).save(
-                target, "WEBP", quality=QUALITY, method=6
+                target, "WEBP", method=6, **options
             )
             print(f"{target.relative_to(ROOT)}  {target.stat().st_size // 1024} KB")
+
+
+def logo_full_size():
+    """logo-mark.webp (368 px, a maior opção do srcset) também sem perdas."""
+    source = IMG / "logo-mark.png"
+    target = IMG / "logo-mark.webp"
+    if target.exists() and target.stat().st_mtime >= source.stat().st_mtime:
+        return
+    with Image.open(source) as im:
+        im.save(target, "WEBP", lossless=True, method=6)
+    print(f"{target.relative_to(ROOT)}  {target.stat().st_size // 1024} KB")
 
 
 if __name__ == "__main__":
@@ -68,4 +83,5 @@ if __name__ == "__main__":
         generate(photo, PHOTO_WIDTHS)
     for photo in STUDIO_PHOTOS:
         generate(photo, STUDIO_WIDTHS)
-    generate("logo-mark", LOGO_WIDTHS)
+    generate("logo-mark", LOGO_WIDTHS, source_ext="png", lossless=True)
+    logo_full_size()
