@@ -54,6 +54,11 @@ Este arquivo traz só as regras. Os detalhes estão em:
   (`tests/gtag.test.js`).
 - Não instalar tags novas, não mudar eventos, Consent Mode ou Clarity, e não
   alterar a política de privacidade sem aprovação.
+- Banner de cookies ([docs/consentimento.md](docs/consentimento.md)): o
+  `gtag('consent', 'default')` fica antes de qualquer `config`, e o Clarity só
+  carrega com aceite (`trLoadClarity`). O banner abre no primeiro acesso e não
+  pode cobrir nenhum botão de WhatsApp na primeira tela (fica abaixo do
+  cabeçalho, sobre a foto do hero).
 - Nunca enviar dado pessoal ou de saúde em eventos.
 
 ## Autorização

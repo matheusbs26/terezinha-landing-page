@@ -27,6 +27,7 @@ assets/
   css/style.css       # o CSS que se edita (comentado)
   css/style.min.css   # gerado pelo build: é o que as páginas carregam
   js/script.js
+  js/consent.js       # banner de cookies (proposta: docs/consentimento.md)
   fonts/          # Fraunces e Work Sans (OFL), servidas pelo próprio site
                   # (as normais reduzidas por tools/subset-fonts.py)
   img/            # logo, favicons e fotos (Google Drive da Terezinha)
@@ -36,6 +37,7 @@ docs/
   google-ads-sitelinks.csv  # mesma coisa, para importar no Google Ads Editor
   medicao-ga4.md            # eventos, valor da conversão e config. do GA4
   desempenho.md             # Core Web Vitals: medições, causas e decisões
+  consentimento.md          # proposta de banner, Consent Mode v2 e Clarity
 tools/
   services.js     # conteúdo dos serviços (fonte única de verdade)
   build.js        # gera as páginas a partir de services.js
@@ -262,7 +264,9 @@ Detalhes, testes e o que não mudar ficam em
 ### Consentimento e privacidade
 
 - O site **não usa Consent Mode** nem banner de cookies. Os hits saem com o
-  consentimento "não informado".
+  consentimento "não informado". Há uma **proposta** de banner, ainda sem
+  aprovação nem revisão jurídica, em
+  [docs/consentimento.md](docs/consentimento.md).
   - A exigência do Google vale para tráfego do Espaço Econômico Europeu, do
     Reino Unido e da Suíça.
   - Para o Brasil, a decisão é da LGPD: a política diz "consentimento quando

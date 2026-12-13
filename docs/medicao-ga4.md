@@ -205,6 +205,8 @@ Registrada em 2026-12-12.
 - **Sem Consent Mode.** Os hits saem com o consentimento "não informado"
   (`gcd=13l3l3l3l1l1`) e personalização permitida (`npa=0`). Contexto e
   decisão pendente no [README](../README.md#consentimento-e-privacidade).
+  Proposta de banner com Consent Mode v2 (negado por padrão) e Clarity só
+  com aceite: [consentimento.md](consentimento.md).
 - **O que vai às plataformas:** URL e título da página, a técnica (`service`),
   o link do `wa.me` com a mensagem fixa e o número da própria Terezinha, o
   texto do botão, o preço de tabela e a moeda.

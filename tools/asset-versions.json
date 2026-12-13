@@ -1,5 +1,6 @@
 {
   "assets/css/style.min.css": [
+    "3740d0ec9e",
     "a80158dde3"
   ],
   "assets/fonts/fraunces-italic-latin-ext.woff2": [
@@ -235,6 +236,9 @@
   ],
   "assets/img/portrait-smile.webp": [
     "3c80fa88cc"
+  ],
+  "assets/js/consent.js": [
+    "0450c3a797"
   ],
   "assets/js/script.js": [
     "b1bd89acdf"
