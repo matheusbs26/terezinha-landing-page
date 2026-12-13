@@ -144,3 +144,6 @@ vite.config.ts.timestamp-*
 
 # Saída das ferramentas de validação no navegador (Playwright MCP)
 .playwright-mcp/
+
+# Ambiente Python local do tools/subset-fonts.py (fontTools)
+.venv-fontes/
