@@ -23,6 +23,8 @@ exclude:
   - vendor/gems/
   - vendor/ruby/
   - README.md
+  - AGENTS.md
+  - CLAUDE.md
   - package.json
   - cspell.json
   - docs/

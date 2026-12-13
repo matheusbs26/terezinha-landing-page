@@ -1,29 +1,93 @@
 # Medição: GA4, Google Ads e cliques no WhatsApp
 
-Como o site mede o contato pelo WhatsApp, o que ainda precisa ser configurado
-no Google Analytics 4 e no Google Ads, e os cuidados para não contar o mesmo
-contato duas vezes. Nada aqui altera configuração externa: os passos marcados
-como pendentes são feitos por quem administra as contas.
+Este documento explica:
+- como o site mede o contato pelo WhatsApp;
+- como o Google Tag Gateway da Cloudflare entra nesse caminho;
+- como o GA4 e o Google Ads estão configurados;
+- os cuidados para não contar o mesmo contato duas vezes nem enviar dado
+  sensível.
+
+Nada aqui altera configuração externa. Os passos nos painéis ficam com quem
+administra as contas. A infraestrutura (Cloudflare, GitHub Pages, cache e
+certificado) está no [README](../README.md#infraestrutura).
+
+IDs, que **não devem ser trocados**:
+
+| O quê | ID |
+| --- | --- |
+| Google tag | `GT-5DFB7B74` (encaminha ao GA4) |
+| GA4 | `G-HVY4VPKT7V` |
+| Google Ads | `AW-18025240124` |
+| Ação "Contato - whats" | rótulo `C6WGCKnPhqQcELysjZND` |
+| Microsoft Clarity | `yu0wghx01v` |
 
 ## O que o site envia
 
-Todas as páginas carregam um único `gtag.js` com dois destinos:
-`GT-5DFB7B74` (Google tag / GA4) e `AW-18025240124` (Google Ads). Os cliques
-são tratados num único listener em `assets/js/script.js`, delegado do
-`document`. Cada clique num link `wa.me` envia exatamente dois eventos, nesta
-ordem (coberto por `tests/conversion.test.js`):
+Todas as páginas, inclusive `/agendar/`, a política de privacidade e a 404,
+trazem no código **um único** `gtag.js`
+(`googletagmanager.com/gtag/js?id=GT-5DFB7B74`) com dois `config`:
+`GT-5DFB7B74` e `AW-18025240124`. O bloco é gerado por `tools/build.js`
+(constante `GTAG`) e repetido à mão no `index.html`.
+
+Os cliques são tratados num único listener em `assets/js/script.js`, delegado
+do `document`. Cada clique num link `wa.me` envia exatamente dois eventos,
+nesta ordem (coberto por `tests/conversion.test.js`):
 
 | Evento | Destino | Parâmetros |
 | --- | --- | --- |
-| `whatsapp_click` | GA4 | `service` (técnica de origem), `link_url`, `link_text` |
-| `conversion` (`send_to: AW-18025240124/C6WGCKnPhqQcELysjZND`) | Google Ads, ação "Contato - whats" | `value`, `currency: BRL` |
+| `whatsapp_click` | todos os destinos configurados (GA4 e, como evento comum, Google Ads) | `service` (técnica de origem), `link_url`, `link_text` |
+| `conversion` (`send_to: AW-18025240124/C6WGCKnPhqQcELysjZND`) | só Google Ads, ação "Contato - whats" | `value`, `currency: BRL` |
 
 - `service` vem do `data-service` do botão, depois do `data-service` da página,
   e por fim `"(geral)"` (por exemplo, o botão do cabeçalho na home).
+- O `whatsapp_click` não tem `send_to`, então também chega ao Google Ads como
+  evento da tag. Ele **não** é conversão no Ads, a menos que alguém crie uma
+  ação de conversão a partir desse evento. Ver
+  [Evitar contagem dupla](#evitar-contagem-dupla).
 - Links internos, inclusive os que levam a `/agendar/`, não disparam evento: o
   acesso a essa página aparece como visualização de `/agendar/`.
 - Sem `gtag` carregado (bloqueador de anúncios), o clique funciona e nada é
   enviado.
+
+## Google Tag Gateway (Cloudflare)
+
+**Ativo desde 2026-12-12**, pela integração automática do Google com a
+Cloudflare. O domínio aparece com status **Próprio** no Google Ads.
+
+- **Caminho de medição:** `/4z3k/`, no próprio domínio.
+  - A verificação de saúde fica em `/4z3k/healthy` e responde `ok`.
+  - O caminho só existe com o proxy da Cloudflare ligado; no GitHub ele dá 404.
+- **Como funciona:** a Cloudflare injeta no começo do `<head>`, só nas
+  respostas 200 para navegadores, um bloco que registra `AW-18025240124` em
+  `google_tags_first_party` e carrega `/4z3k/`.
+  - Esse contêiner, servido pelo próprio domínio, carrega antes do gtag.js da
+    página e é ele que envia os hits.
+  - Hits do GA4: `/4z3k/ag/g/c`.
+  - Conversão do Ads: `/4z3k/as/p/c/18025240124/`, além dos endpoints
+    complementares do Google.
+- **O gtag.js do código continua lá de propósito.** Ele é baixado (~200 KB
+  comprimidos) mas não registra um segundo contêiner, então não duplica hits.
+  - É ele que mede quando não há injeção: página 404, proxy desligado (por
+    exemplo, para renovar o certificado da origem) ou integração desativada.
+  - **Não troque o `src` dele para `/4z3k/`**: com o proxy desligado esse
+    caminho vira 404 e a medição para.
+  - **Não acrescente ao código o bloco que a Cloudflare injeta.**
+- **Teste de 2026-12-12**, em navegador real em `/drenagem-linfatica/`, com
+  toda coleta bloqueada antes de sair (nada chegou às contas):
+  - na carga: 1 `page_view` (GA4) via `/4z3k/`; um `config` por destino;
+  - no clique: 1 `whatsapp_click` com `service`, e 1 `conversion` com o rótulo
+    `C6WGCKnPhqQcELysjZND`, `value` 180 e BRL, os dois via `/4z3k/`.
+  - Várias requisições aparecem para um mesmo hit: endpoints complementares do
+    Google, mais as tentativas de reenvio provocadas pelo próprio bloqueio do
+    teste. Não são eventos duplicados.
+- **Para repetir o teste sem gerar dado falso:** use um navegador com as
+  coletas bloqueadas.
+  - O Google Tag Assistant envia hits de verdade, marcados como depuração.
+  - No GA4, esses hits só ficam fora dos relatórios se o filtro de dados
+    "Tráfego de desenvolvedor" estiver **ativo** (Administrador → Filtros de
+    dados).
+  - No Ads, um clique só vira conversão quando a sessão veio de um anúncio.
+    Por isso um teste vindo de um anúncio também conta.
 
 ## O que um clique significa
 
@@ -32,80 +96,159 @@ enviada, agendamento confirmado, atendimento realizado nem receita. Na
 leitura dos relatórios, `whatsapp_click` e "Contato - whats" são **intenção
 de contato**.
 
-## Valor da conversão: metodologia atual e decisão pendente
+## Valor da conversão
 
-Hoje o `value` de cada conversão é o **preço da sessão avulsa** da técnica de
-origem. Ele vem do `data-price` do botão ou da página, gerado de
-`tools/services.js`; por exemplo, R$ 120 na Reflexologia e R$ 220 na
-Pós-Operatória. Sem preço conhecido (cabeçalho, `/agendar/`), o valor é 1.
+São duas camadas, e elas explicam por que o Tag Assistant e o teste de
+2026-12-12 mostraram valores diferentes.
 
-Isso serve para **comparar técnicas entre si**, mas superestima o valor
-absoluto: trata cada clique como uma sessão vendida. O ROAS e o "valor de
-conversão" do Google Ads ficam inflados na proporção de cliques que não viram
-agendamento.
+### 1. O que a tag envia: varia conforme a página e o botão
 
-Opções (exigem decisão de quem gerencia a campanha):
+`value` é o **preço da sessão avulsa** da técnica de origem:
+- vem do `data-price` do botão ou, na falta dele, do `<body>` da página;
+- é gerado de `tools/services.js`;
+- **sem preço conhecido, vai 1**.
 
-1. **Valor esperado (recomendada quando houver dado):**
-   `valor = preço da sessão × taxa de cliques que viram agendamento`.
-   - A taxa sai da contagem de agendamentos vindos do site num período,
-     dividida pelos cliques `whatsapp_click` no mesmo período.
-   - Mudança no código: multiplicar `price` por uma constante em
-     `script.js`.
-2. **Manter o preço integral** e ler o valor só como peso relativo entre
-   técnicas.
-3. **Valor fixo 1**: a conversão só conta contatos, sem diferenciar técnica.
+| Onde | Botões | `value` enviado |
+| --- | --- | --- |
+| Páginas das técnicas | todos os 8 botões da página | preço da técnica: Relaxante 180, Terapêutica 190, Linfática 180, Pós-Operatória 220, Modeladora 190, Reflexologia 120, Pedras Quentes 220, Ventosaterapia 180, Reiki 160 |
+| Home: cards das técnicas e dos protocolos | 9 + 3 botões | preço do card (120 a 240) |
+| Home: botões gerais | cabeçalho "Agendar", hero, "Fale/Falar com a Terezinha", convite final, telefone do rodapé e botão flutuante (8) | 1 |
+| `/agendar/`, política de privacidade, 404 | todos | 1 |
 
-Antes de mudar, confira a estratégia de lance da campanha:
-- Com **Maximizar valor da conversão** ou **ROAS desejado**, mudar o valor
-  muda os lances, e convém fazer isso numa data marcada.
-- Com **Maximizar conversões** ou **CPA desejado**, o valor afeta só os
-  relatórios.
+O R$ 180 do teste veio de um botão de `/drenagem-linfatica/`. O R$ 1 visto
+antes no Tag Assistant é o que a tag envia por um **botão geral** da home ou
+pelas páginas sem preço. Os dois estão corretos para o código atual.
 
-## Configuração pendente no GA4
+### 2. O que o Google Ads registra: R$ 1 fixo
 
-### 1. Dimensão personalizada `service`
+A ação "Contato - whats" está configurada com **valor fixo de R$ 1** ("usar o
+mesmo valor para todas as conversões") e contagem **"Uma conversão"** por
+clique no anúncio.
+- Com essa opção, o Ads **ignora o `value` enviado pela tag**.
+- Evidência: de 18/03 a 20/11/2026 foram 451 conversões com valor total 451.
+- Para conferir a qualquer momento: em Metas → Conversões, compare "Conversões"
+  e "Valor conv." da ação num período. Se os dois números forem iguais, o
+  valor fixo está valendo.
 
-Sem ela o parâmetro chega, mas não aparece nos relatórios.
+Consequências:
+- Nos relatórios do Ads, todo contato vale R$ 1, qualquer que seja a técnica.
+  O `value` por técnica só serve para quem lê os hits (Tag Assistant).
+  - O GA4 não recebe o preço: o `whatsapp_click` não leva `value`. Lá, a
+    técnica aparece pela dimensão `Serviço`.
+- Para o Ads passar a usar o preço, seria preciso mudar a ação para "usar
+  valores diferentes". É uma decisão de campanha, ainda não tomada.
+  - O preço integral superestima o valor: trata cada clique como uma sessão
+    vendida.
+  - Se a mudança for feita, convém usar um **valor esperado**
+    (`preço × taxa de cliques que viram agendamento`), o que exige mudar
+    `script.js`.
+  - Com "Maximizar valor da conversão" ou "ROAS desejado", mudar o valor muda
+    os lances: faça numa data marcada.
+  - Com "Maximizar conversões" ou "CPA desejado", o valor afeta só os
+    relatórios.
+- Recomendação atual: **manter como está**.
 
-1. GA4 → **Administrador** → **Exibição de dados** → **Definições
-   personalizadas** → **Criar dimensão personalizada**.
-2. Nome: `Serviço`; Escopo: **Evento**; Parâmetro do evento: `service`.
-3. Salvar. Os dados passam a aparecer a partir desse momento; não há
-   preenchimento retroativo.
+## Configuração atual do GA4 e do Google Ads
 
-Opcional, do mesmo jeito: `link_text`, para saber qual botão (hero, card,
-rodapé, botão flutuante) recebe mais cliques.
+Registrada em 2026-12-12.
 
-### 2. Evento principal
+**GA4**
+- Dimensão personalizada `Serviço` (escopo Evento, parâmetro `service`),
+  criada em 2026-11-20. Os dados existem a partir de 21–22/11, sem
+  preenchimento retroativo.
+- `whatsapp_click` marcado como **evento principal**.
+- Opcional: uma dimensão `link_text`, para saber qual botão (hero, card,
+  rodapé, botão flutuante) recebe mais cliques.
+- A confirmar: vínculo com o Search Console (Administrador → Vinculações de
+  produtos), que libera os relatórios orgânicos dentro do GA4.
 
-Em **Administrador** → **Eventos**, marque `whatsapp_click` como **evento
-principal** (antigo "conversão"), para ele aparecer nos relatórios de
-aquisição e de página de destino.
+**Google Ads**
+- Ação principal de contato: **"Contato - whats"** (Site, tag), valor fixo
+  R$ 1, "Uma conversão".
+- Conversão importada do GA4 (`whatsapp_click`): **secundária e oculta**. Ela
+  não entra na otimização nem na coluna "Conversões".
+- Campanhas de Pesquisa e Performance Max otimizando para contatos pelo site.
+- Google Tag Gateway com o domínio em status **Próprio**.
 
-### 3. Evitar contagem dupla no Google Ads
+### Evitar contagem dupla
 
-O Google Ads já recebe "Contato - whats" direto pela tag. Se o
-`whatsapp_click` do GA4 também for **importado** para o Google Ads como ação
-de conversão, cada clique conta duas vezes.
+- Só "Contato - whats" pode ser **ação principal** de contato. Se a
+  importação do GA4 voltar a ser principal, cada clique conta duas vezes.
+- Não criar no Ads uma ação de conversão a partir do evento `whatsapp_click`
+  da tag, que já chega ao Ads como evento comum.
+- O GA4, com a medição otimizada ligada, também registra o evento automático
+  `click` (`outbound: true`) no link `wa.me`. Ele não é duplicidade do
+  `whatsapp_click`, a menos que os dois sejam marcados como evento principal.
+  Deixe só o `whatsapp_click`.
+- No código, o listener de `script.js` é o **único** lugar que envia a
+  conversão. Não acrescente outro snippet de conversão no HTML: já houve um, e
+  ele contava cada clique duas vezes.
 
-Em Google Ads → **Metas** → **Conversões** → **Resumo**:
-- só "Contato - whats" deve ser **ação principal** para o objetivo de
-  contato;
-- uma ação importada do GA4 com o mesmo significado deve ficar como
-  **secundária** (só observação) ou ser removida.
+## Consentimento e dados enviados
 
-O GA4 também registra, com a medição otimizada ligada, o evento automático
-`click` (`outbound: true`) em links externos como o `wa.me`. Ele não é
-duplicidade do `whatsapp_click`, a menos que os dois sejam marcados como
-evento principal. Deixe só o `whatsapp_click`.
+- **Sem Consent Mode.** Os hits saem com o consentimento "não informado"
+  (`gcd=13l3l3l3l1l1`) e personalização permitida (`npa=0`). Contexto e
+  decisão pendente no [README](../README.md#consentimento-e-privacidade).
+- **O que vai às plataformas:** URL e título da página, a técnica (`service`),
+  o link do `wa.me` com a mensagem fixa e o número da própria Terezinha, o
+  texto do botão, o preço de tabela e a moeda.
+  - **Nenhum dado de paciente:** o site não tem formulário, e a URL não leva
+    dado digitado pela pessoa.
+- **Regras para mudanças futuras:**
+  - nunca enviar nome, telefone, e-mail ou texto digitado pelo visitante;
+  - nunca enviar condição de saúde, cirurgia ou sintoma como parâmetro de
+    evento.
+- **"Dados fornecidos pelo usuário" automáticos:** o contêiner do Google vem
+  com a detecção automática de e-mail ligada. O site não coleta dados de
+  visitantes, então ela não acrescenta nada e pode capturar o `contato@`
+  publicado na política de privacidade. Vale conferir nas configurações da
+  Google tag.
 
-### 4. Search Console vinculado
+## Páginas de saúde e publicidade personalizada
 
-**Administrador** → **Vinculações de produtos** → **Search Console**. Libera
-os relatórios de consultas e de páginas de destino orgânicas dentro do GA4.
+A política de publicidade personalizada do Google não permite segmentar
+anúncios por **condições de saúde**. Isso inclui tratamentos e procedimentos,
+como a recuperação de uma cirurgia.
 
-## Leituras úteis depois de configurar
+Medir conversões nessas páginas é permitido. O risco está em usar as visitas
+para formar públicos de remarketing ou sinais de público.
+
+**O que o Google Ads recebe hoje nas páginas de técnica** (capturado em
+2026-12-12):
+- **Remarketing** (`/rmkt/collect`, `viewthroughconversion`): URL, título da
+  página e nome do evento (`gtag.config` e `whatsapp_click`).
+- **Eventos da tag no destino `AW-`** (`/ccm/collect`): `page_view` e
+  `whatsapp_click`, com o parâmetro `service`. Em
+  `/drenagem-pos-operatoria/` ele leva "Drenagem Pós-Operatória".
+- **Conversão:** rótulo, `value` (220 em Pós-Operatória) e moeda.
+
+Sensibilidade das páginas, numa avaliação **interna, não jurídica**:
+
+| Página | Sensibilidade | Por quê |
+| --- | --- | --- |
+| `/drenagem-pos-operatoria/` | **Alta** | Quem visita sugere ter feito uma cirurgia, ou seja, um procedimento de saúde |
+| `/drenagem-linfatica/`, `/massagem-terapeutica/` | Média | Edema, dores e tensão: tratamento, embora também estético ou de bem-estar |
+| Demais técnicas, home, `/agendar/` | Baixa | Bem-estar e estética |
+
+**Cuidados que valem já (só nos painéis):**
+- Não criar públicos de remarketing, no Google Ads ou no GA4, filtrados por
+  `/drenagem-pos-operatoria/`, por `service` ou por outras páginas de alta e
+  média sensibilidade.
+- Na Performance Max, não usar essas páginas nem a técnica como **sinal de
+  público**.
+- Os textos dos anúncios não devem sugerir que se sabe da condição da pessoa
+  (por exemplo, "Fez cirurgia recentemente?").
+
+**Opções no código (não aplicadas; exigem aprovação):**
+1. Mandar o `whatsapp_click` só para o GA4 (`send_to`). O parâmetro `service`
+   deixa de ir ao Ads, e as conversões não mudam.
+2. Em `/drenagem-pos-operatoria/`, desligar os sinais de personalização de
+   anúncios (`allow_ad_personalization_signals: false`).
+   - A conversão continua contando.
+   - Os visitantes dessa página deixam de entrar em listas de remarketing.
+   - A PMax perde um pouco de sinal.
+
+## Leituras úteis
 
 - **Origem orgânica:** Relatórios → Aquisição → **Aquisição de tráfego**,
   com filtro "Grupo de canais padrão da sessão = Pesquisa orgânica". A métrica
