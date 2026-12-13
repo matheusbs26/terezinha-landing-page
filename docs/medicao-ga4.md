@@ -24,10 +24,12 @@ IDs, que **não devem ser trocados**:
 ## O que o site envia
 
 Todas as páginas, inclusive `/agendar/`, a política de privacidade e a 404,
-trazem no código **um único** `gtag.js`
-(`googletagmanager.com/gtag/js?id=GT-5DFB7B74`) com dois `config`:
-`GT-5DFB7B74` e `AW-18025240124`. O bloco é gerado por `tools/build.js`
-(constante `GTAG`) e repetido à mão no `index.html`.
+trazem no código **um único** bloco do Google tag, com dois `config`:
+`GT-5DFB7B74` e `AW-18025240124`. O `gtag.js` direto
+(`googletagmanager.com/gtag/js?id=GT-5DFB7B74`) é carregado por esse bloco
+só como reserva do Gateway (ver abaixo). O bloco é gerado por
+`tools/build.js` (constante `GTAG`) e repetido à mão no `index.html` e na
+política de privacidade; `tests/gtag.test.js` confere que são idênticos.
 
 Os cliques são tratados num único listener em `assets/js/script.js`, delegado
 do `document`. Cada clique num link `wa.me` envia exatamente dois eventos,
@@ -71,15 +73,17 @@ Cloudflare. O domínio aparece com status **Próprio** no Google Ads.
   - Hits do GA4: `/4z3k/ag/g/c`.
   - Conversão do Ads: `/4z3k/as/p/c/18025240124/`, além dos endpoints
     complementares do Google.
-- **O gtag.js do código continua lá de propósito.** Ele é baixado (~200 KB
-  comprimidos) mas não registra um segundo contêiner, então não duplica hits.
-  - É ele que mede quando não há injeção: página 404, proxy desligado (por
-    exemplo, para renovar o certificado da origem) ou integração desativada.
-  - Ele **não** cobre uma falha do próprio Gateway: com o bloco injetado e o
-    `/4z3k/` fora do ar, nada é medido (teste de 2026-12-12).
-  - Com o Gateway ativo, ele custa 196 KB e ~270 ms de script por página sem
-    enviar nada. Há uma proposta, ainda não aplicada, de carregá-lo só quando
-    não houver injeção:
+- **O gtag.js do código é a reserva do Gateway.** Ele não está mais como
+  `<script src>` estático: o bloco do Google tag faz os `config` e só carrega
+  o gtag.js direto quando é preciso.
+  - **Sem injeção** (página 404, proxy desligado para renovar o certificado,
+    integração desativada): carrega na hora.
+  - **Com o Gateway injetado mas em falha** (erro ao baixar `/4z3k/`, ou
+    nenhum contêiner iniciado até o `load`): apaga `google_tags_first_party`
+    e carrega o direto. Sem apagar a lista, o direto não mede nada.
+  - **Com o Gateway funcionando:** não carrega. Antes eram duas cópias do
+    mesmo contêiner (196 KB a mais por página), e só a do Gateway enviava.
+  - Testes de 2026-12-12 com sete cenários, inclusive `gclid` e UTMs:
     [desempenho.md](desempenho.md#1-gtagjs-carregado-duas-vezes).
   - **Não troque o `src` dele para `/4z3k/`**: com o proxy desligado esse
     caminho vira 404 e a medição para.

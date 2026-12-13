@@ -117,8 +117,8 @@ Cenários testados em `/drenagem-linfatica/` (carga + um clique no WhatsApp):
 | Produção como está | 1, via `/4z3k/` | via `/4z3k/` e destino `AW-` | `C6WGCKnPhqQcELysjZND`, 180 |
 | gtag.js do HTML bloqueado | idêntico | idêntico | idêntico |
 | Sem injeção (proxy desligado, 404), código atual | 1, direto no Google | direto | idêntico |
-| Proposta, com Gateway | idêntico à produção | idêntico | idêntico |
-| Proposta, sem injeção | idêntico ao "sem injeção" | idêntico | idêntico |
+| Primeira proposta, com Gateway | idêntico à produção | idêntico | idêntico |
+| Primeira proposta, sem injeção | idêntico ao "sem injeção" | idêntico | idêntico |
 | Injeção presente, mas `/4z3k/` não carrega | **nenhum** | **nenhum** | **nenhuma** |
 
 - Tirar o gtag.js do HTML quando há Gateway economiza **196 KB por página e
@@ -129,50 +129,62 @@ Cenários testados em `/drenagem-linfatica/` (carga + um clique no WhatsApp):
   é o que já envia todos os hits hoje. O gtag.js do HTML fica só como reserva.
 - **Achado:** a "reserva" não cobre falha do Gateway. Se o bloco for injetado
   e o `/4z3k/` falhar, o gtag.js do HTML vê `google_tags_first_party` e não
-  mede nada. Ele só cobre a ausência de injeção. Isso já é assim hoje e não
-  muda com a proposta.
+  mede nada. Ele só cobria a ausência de injeção. A versão aplicada (abaixo)
+  cobre os dois casos.
 
-**Proposta (não aplicada; precisa de aprovação, porque muda como a tag
-carrega):** carregar o gtag.js do HTML só quando não houver injeção. No lugar
-das duas tags atuais, em `GTAG` (`tools/build.js`), no `index.html` e na
-política de privacidade:
+**Aplicado (PR próprio, depois do #29):** o gtag.js do HTML virou reserva.
+O bloco está em `GTAG` (`tools/build.js`), repetido no `index.html` e na
+política de privacidade. Ele faz os mesmos `js` e `config` de antes e só então
+decide se carrega o gtag.js direto:
 
-```html
-<!-- Google tag (gtag.js) -->
-<script>
-  window.dataLayer = window.dataLayer || [];
+1. **Sem injeção** (404, proxy desligado, integração desligada): carrega na
+   hora, como antes.
+2. **Com injeção:** não carrega. Só entra se o Gateway falhar:
+   - evento `error` no `<script>` injetado (erro de rede, 4xx, 5xx,
+     bloqueador); ou
+   - no `load` da página, nenhum contêiner iniciado
+     (`window.google_tag_manager` ausente). Isso cobre um JS quebrado e um
+     erro que tenha acontecido antes de o listener existir.
+   - Antes de carregar, apaga `google_tags_first_party`. Com essa lista, o
+     gtag.js direto espera pelo Gateway e não mede nada (era o "achado"
+     acima).
+3. **Nunca os dois:** o direto só carrega depois de o Gateway falhar. Um
+   Gateway lento não dispara a reserva, porque o `load` espera os scripts
+   assíncronos.
 
-  function gtag() {
-    dataLayer.push(arguments);
-  }
+O script injetado é achado por posição: o último `<script src>` do próprio
+domínio antes do nosso bloco. Assim, se o caminho `/4z3k/` mudar no painel, o
+código continua certo, e o caminho segue fora do repositório.
 
-  gtag('js', new Date());
+Cenários (produção, `/drenagem-linfatica/` aberta com
+`?gclid=…&utm_source=google&utm_medium=cpc&utm_campaign=…`, um toque no
+WhatsApp, coleta bloqueada):
 
-  gtag('config', 'GT-5DFB7B74');
-  gtag('config', 'AW-18025240124');
+| Cenário | Scripts de tag | `page_view` GA4 | Conversão | UTM e `gclid` |
+| --- | --- | --- | --- | --- |
+| S0 código anterior | Gateway + direto | 1 req, via Gateway | 3 req, rótulo certo, 180 BRL | preservados |
+| S1 Gateway ok | só Gateway | 1 req | 3 req, idem | preservados |
+| S2 sem injeção | só direto | 2 req (os dois endpoints do GA4 para um hit) | 2 req, idem | preservados |
+| S3 Gateway com erro de rede | Gateway falha → direto | como S2 | como S2 | preservados |
+| S4 Gateway responde 503 | Gateway falha → direto | como S2 | como S2 | preservados |
+| S5 Gateway 200 com JS quebrado | Gateway → direto no `load` | como S2 | como S2 | preservados |
+| S6 Gateway lento (4 s) | só Gateway, nada de direto | como S1 | como S1 | preservados |
 
-  // Com o Google Tag Gateway ativo, a Cloudflare injeta no topo do <head> um
-  // bloco que define google_tags_first_party e carrega o mesmo contêiner por
-  // /4z3k/. Aí este gtag.js seria uma segunda cópia (196 KB) que não envia
-  // nada. Ele só entra quando não houve injeção: página 404, proxy desligado
-  // ou integração desativada.
-  if (!window.google_tags_first_party) {
-    var gtagScript = document.createElement('script');
-    gtagScript.async = true;
-    gtagScript.src = 'https://www.googletagmanager.com/gtag/js?id=GT-5DFB7B74';
-    document.head.appendChild(gtagScript);
-  }
-</script>
-```
-
-- Mantém: os IDs, os dois `config`, o `src` direto (não troca para
-  `/4z3k/`) e um único gtag.js por página.
-- Os testes que procuram a tag `<script async src=...gtag/js...>` teriam de
-  passar a procurar o `src` dentro do script.
-- Risco: ferramentas que procuram a tag no HTML (o verificador de tag do Ads,
-  extensões) podem não achar o `src` estático. A medição não depende disso:
-  depende dos hits, que continuam iguais.
-- Antes de publicar, repetir os cinco cenários acima.
+- S2 a S5 têm exatamente as mesmas requisições que o código anterior gerava
+  sem injeção. S1 e S6, as mesmas que a produção gera hoje. Nenhum cenário
+  envia um evento a mais.
+- Em todos, o `whatsapp_click` leva `service` e a conversão leva o rótulo
+  `C6WGCKnPhqQcELysjZND`, `value` 180 e BRL.
+- **Antes, S3 a S5 não mediam nada.**
+- Ganho na home (produção com o Gateway, CPU 4× mais lenta, mediana de 5):
+  **642 → 447 KB** transferidos e **1.023 → 809 ms** de script.
+- Testes: `tests/gtag.test.js` confere o bloco idêntico em todas as
+  páginas, os IDs, a ausência de `<script src>` estático e de `/4z3k/` no
+  código, e os quatro caminhos (sem injeção, Gateway ok, erro, `load` sem
+  contêiner).
+- Risco que fica: ferramentas que procuram a tag no HTML (o verificador de
+  tag do Ads, extensões) não acham um `src` estático. A medição depende dos
+  hits, que são os mesmos. O Tag Assistant enxerga a tag em execução.
 
 ### 2. Clique no WhatsApp e INP (aplicado)
 
@@ -365,7 +377,7 @@ O PR está em três commits, para desfazer só a parte com problema.
 
 ## O que ainda pesa (fora do código, precisa de aprovação)
 
-- **gtag.js duplicado:** a proposta do item 1 acima.
+- **gtag.js duplicado:** resolvido no item 1 acima.
 - **Clarity:** ~390 ms de CPU no celular simulado. Mantido por decisão.
 - **Cache longo:** a regra da Cloudflare (README).
 - **Consentimento:** as opções do item 3.

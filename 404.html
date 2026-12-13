@@ -2,7 +2,6 @@
 <html lang="pt-BR">
 <head>
 <!-- Google tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=GT-5DFB7B74"></script>
 <script>
   window.dataLayer = window.dataLayer || [];
 
@@ -14,6 +13,38 @@
 
   gtag('config', 'GT-5DFB7B74');
   gtag('config', 'AW-18025240124');
+
+  // Reserva do Google Tag Gateway: ver tools/build.js (constante GTAG).
+  (function (w, d) {
+    var directLoaded = false;
+    function loadDirectTag() {
+      if (directLoaded) return;
+      directLoaded = true;
+      var s = d.createElement('script');
+      s.async = true;
+      s.src = 'https://www.googletagmanager.com/gtag/js?id=GT-5DFB7B74';
+      d.head.appendChild(s);
+    }
+    function gatewayFailed() {
+      delete w.google_tags_first_party;
+      loadDirectTag();
+    }
+    var gateway = null;
+    for (var el = d.currentScript; el; el = el.previousElementSibling) {
+      if (el.tagName === 'SCRIPT' && el.src && el.src.indexOf(location.origin + '/') === 0) {
+        gateway = el;
+        break;
+      }
+    }
+    if (!w.google_tags_first_party || !gateway) {
+      loadDirectTag();
+      return;
+    }
+    gateway.addEventListener('error', gatewayFailed);
+    w.addEventListener('load', function () {
+      if (!w.google_tag_manager) gatewayFailed();
+    });
+  })(window, document);
 </script>
 <!-- Microsoft Clarity -->
 <script type="text/javascript">
