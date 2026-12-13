@@ -243,8 +243,9 @@ Let's Encrypt de 90 dias e é renovado pelo próprio GitHub.
 
 ### Rastreamento
 
-Um único gtag.js por página no código (`GT-5DFB7B74` e `AW-18025240124`) e um
-único listener de clique em `assets/js/script.js`. Na borda, a Cloudflare
+Um único bloco do Google tag por página no código (`GT-5DFB7B74` e
+`AW-18025240124`), que só carrega o gtag.js direto quando o Gateway não foi
+injetado ou falhou, e um único listener de clique em `assets/js/script.js`. Na borda, a Cloudflare
 acrescenta o Google Tag Gateway (`/4z3k/`), que está ativo, com o domínio em
 status **Próprio** no Google Ads.
 

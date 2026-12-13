@@ -293,8 +293,20 @@ function validate() {
    configurados (o Google tag GT-5DFB7B74 e o Google Ads AW-18025240124, que é
    quem registra a conversão "Contato - whats"). As páginas de serviço são
    destino de anúncio, então precisam da mesma medição. */
+/*
+ * O gtag.js direto é a RESERVA do Google Tag Gateway (docs/desempenho.md).
+ * Com o Gateway ativo, a Cloudflare injeta antes deste bloco um script que
+ * define window.google_tags_first_party e carrega o mesmo contêiner pelo
+ * próprio domínio (/4z3k/). Carregar também o direto baixaria e rodaria uma
+ * segunda cópia (196 KB) que não envia nada. Por isso ele só entra:
+ *   1. quando não houve injeção (404, proxy desligado, integração desligada);
+ *   2. quando houve injeção mas o Gateway falhou: erro ao baixar (evento
+ *      error) ou, no load da página, nenhum contêiner iniciado. Nesse caso a
+ *      lista google_tags_first_party é apagada antes: com ela, o gtag.js
+ *      direto espera pelo Gateway e não mede nada.
+ * Nunca entram os dois: o direto só carrega depois de o Gateway falhar.
+ */
 const GTAG = `<!-- Google tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=GT-5DFB7B74"></script>
 <script>
   window.dataLayer = window.dataLayer || [];
 
@@ -306,6 +318,38 @@ const GTAG = `<!-- Google tag (gtag.js) -->
 
   gtag('config', 'GT-5DFB7B74');
   gtag('config', 'AW-18025240124');
+
+  // Reserva do Google Tag Gateway: ver tools/build.js (constante GTAG).
+  (function (w, d) {
+    var directLoaded = false;
+    function loadDirectTag() {
+      if (directLoaded) return;
+      directLoaded = true;
+      var s = d.createElement('script');
+      s.async = true;
+      s.src = 'https://www.googletagmanager.com/gtag/js?id=GT-5DFB7B74';
+      d.head.appendChild(s);
+    }
+    function gatewayFailed() {
+      delete w.google_tags_first_party;
+      loadDirectTag();
+    }
+    var gateway = null;
+    for (var el = d.currentScript; el; el = el.previousElementSibling) {
+      if (el.tagName === 'SCRIPT' && el.src && el.src.indexOf(location.origin + '/') === 0) {
+        gateway = el;
+        break;
+      }
+    }
+    if (!w.google_tags_first_party || !gateway) {
+      loadDirectTag();
+      return;
+    }
+    gateway.addEventListener('error', gatewayFailed);
+    w.addEventListener('load', function () {
+      if (!w.google_tag_manager) gatewayFailed();
+    });
+  })(window, document);
 </script>
 <!-- Microsoft Clarity -->
 <script type="text/javascript">

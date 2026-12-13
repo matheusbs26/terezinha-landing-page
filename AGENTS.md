@@ -46,6 +46,10 @@ Este arquivo traz só as regras. Os detalhes estão em:
   `visibilitychange`/`pagehide`. Não volte a chamar o `gtag` dentro do clique.
 - Não trocar o `src` do gtag.js para `/4z3k/` e não colar no código o bloco do
   Gateway.
+- O gtag.js direto é carregado pelo bloco `GTAG` (`tools/build.js`) só como
+  reserva do Gateway. Não volte a colocá-lo como `<script src>` estático e
+  mantenha o bloco idêntico no `index.html` e na política
+  (`tests/gtag.test.js`).
 - Não instalar tags novas, não mudar eventos, Consent Mode ou Clarity, e não
   alterar a política de privacidade sem aprovação.
 - Nunca enviar dado pessoal ou de saúde em eventos.
