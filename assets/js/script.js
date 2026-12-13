@@ -57,6 +57,32 @@
   // event has time to send — no navigation callback needed, and hijacking
   // window.location (as the default Google snippet does) would break the
   // target="_blank" behavior.
+  //
+  // O envio em si (os dois gtag) sai DEPOIS da próxima pintura, não dentro do
+  // clique. O gtag.js monta e dispara os hits de forma síncrona, e no celular
+  // isso segurava a resposta visual do toque (INP). Agora o navegador pinta
+  // primeiro e o envio vem logo em seguida.
+  //
+  // Para a conversão não se perder: se a página for escondida antes da
+  // pintura (o WhatsApp abriu por cima, a aba foi trocada) ou descarregada, a
+  // fila é enviada na hora, nos eventos visibilitychange e pagehide. Para não
+  // duplicar: cada envio sai da fila antes de rodar, então quem chegar
+  // depois (o timer, o outro evento) encontra a fila vazia.
+  var pendingSends = [];
+  var flushSends = function () {
+    while (pendingSends.length) pendingSends.shift()();
+  };
+  var sendAfterNextPaint = function (send) {
+    pendingSends.push(send);
+    var later = function () { setTimeout(flushSends, 0); };
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(later);
+    else later();
+  };
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "hidden") flushSends();
+  });
+  window.addEventListener("pagehide", flushSends);
+
   document.addEventListener("click", function (event) {
     var link = event.target.closest && event.target.closest('a[href*="wa.me"]');
     if (!link || typeof gtag !== "function") return;
@@ -81,18 +107,23 @@
     );
     var value = Number.isNaN(price) ? 1.0 : price;
 
-    // Read in the Google tag / GA4 reports: which button people actually use.
-    gtag("event", "whatsapp_click", {
+    // Os parâmetros são lidos agora, no clique; só o envio fica para depois.
+    var clickParams = {
       service: service,
       link_url: link.href,
       link_text:
         link.textContent.trim() || link.getAttribute("aria-label") || "WhatsApp"
-    });
+    };
 
-    gtag("event", "conversion", {
-      send_to: "AW-18025240124/C6WGCKnPhqQcELysjZND",
-      value: value,
-      currency: "BRL"
+    sendAfterNextPaint(function () {
+      // Read in the Google tag / GA4 reports: which button people actually use.
+      gtag("event", "whatsapp_click", clickParams);
+
+      gtag("event", "conversion", {
+        send_to: "AW-18025240124/C6WGCKnPhqQcELysjZND",
+        value: value,
+        currency: "BRL"
+      });
     });
   });
 
