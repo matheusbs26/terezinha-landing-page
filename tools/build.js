@@ -314,6 +314,26 @@ const GTAG = `<!-- Google tag (gtag.js) -->
     dataLayer.push(arguments);
   }
 
+  // Consent Mode v2 (proposta, docs/consentimento.md): negado até a pessoa
+  // escolher no banner (assets/js/consent.js). Quem já escolheu tem a escolha
+  // aplicada aqui, antes de qualquer config.
+  (function () {
+    var state = 'denied';
+    try {
+      var saved = JSON.parse(localStorage.getItem('tr_consent') || 'null');
+      if (saved && saved.v === 1 && Date.now() - saved.t < 31536000000 && saved.s === 'granted') state = 'granted';
+    } catch (e) {}
+    window.trConsentState = state;
+    gtag('consent', 'default', {
+      ad_storage: state,
+      ad_user_data: state,
+      ad_personalization: state,
+      analytics_storage: state
+    });
+    gtag('set', 'ads_data_redaction', true);
+    gtag('set', 'url_passthrough', true);
+  })();
+
   gtag('js', new Date());
 
   gtag('config', 'GT-5DFB7B74');
@@ -353,11 +373,21 @@ const GTAG = `<!-- Google tag (gtag.js) -->
 </script>
 <!-- Microsoft Clarity -->
 <script type="text/javascript">
-  (function(c, l, a, r, i, t, y) {
-    c[a] = c[a] || function() { (c[a].q = c[a].q || []).push(arguments); };
-    t = l.createElement(r); t.async = 1; t.src = "https://www.clarity.ms/tag/" + i;
-    y = l.getElementsByTagName(r)[0]; y.parentNode.insertBefore(t, y);
-  })(window, document, "clarity", "script", "yu0wghx01v");
+  // Proposta (docs/consentimento.md): o Clarity só carrega com o aceite. Mesmo
+  // com consentv2 negado, a tag dele grava cookies da Microsoft (clarity.ms e
+  // bing.com); por isso ele espera a escolha. consent.js chama trLoadClarity
+  // quando a pessoa aceita.
+  window.trLoadClarity = function () {
+    if (window.trClarityLoaded) return;
+    window.trClarityLoaded = true;
+    (function(c, l, a, r, i, t, y) {
+      c[a] = c[a] || function() { (c[a].q = c[a].q || []).push(arguments); };
+      t = l.createElement(r); t.async = 1; t.src = "https://www.clarity.ms/tag/" + i;
+      y = l.getElementsByTagName(r)[0]; y.parentNode.insertBefore(t, y);
+    })(window, document, "clarity", "script", "yu0wghx01v");
+    window.clarity("consentv2", { ad_Storage: "granted", analytics_Storage: "granted" });
+  };
+  if (window.trConsentState === "granted") window.trLoadClarity();
 </script>`;
 
 /*
@@ -441,7 +471,7 @@ ${footerServices(currentSlug)}
     </div>
   </div>
   <div class="container footer-bottom">
-    <p>&copy; <span id="year"></span> Terezinha Ramos Massoterapeuta. Todos os direitos reservados. · <a href="/politica-de-privacidade/">Política de privacidade</a></p>
+    <p>&copy; <span id="year"></span> Terezinha Ramos Massoterapeuta. Todos os direitos reservados. · <a href="/politica-de-privacidade/">Política de privacidade</a> · <a href="/politica-de-privacidade/#cookies" data-consent-open>Preferências de cookies</a></p>
   </div>
 </footer>
 
@@ -449,6 +479,7 @@ ${footerServices(currentSlug)}
   ${WA_ICON}
 </a>
 
+<script src="/assets/js/consent.js"></script>
 <script src="/assets/js/script.js"></script>`;
 
 /* ========================================================================== */

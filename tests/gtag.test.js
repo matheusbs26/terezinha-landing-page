@@ -70,7 +70,7 @@ test("nenhuma página carrega o gtag.js como <script src> estático nem cita /4z
  * Roda o bloco numa VM. `injected` simula o bloco da Cloudflare: a lista
  * google_tags_first_party e o <script src="/4z3k/"> antes do nosso.
  */
-function run({ injected }) {
+function run({ injected, stored }) {
   const appended = [];
   const winHandlers = {};
   const scriptEl = (src) => ({ tagName: "SCRIPT", src, handlers: {}, addEventListener(t, h) { this.handlers[t] = h; } });
@@ -88,6 +88,7 @@ function run({ injected }) {
     addEventListener: (type, handler) => { (winHandlers[type] = winHandlers[type] || []).push(handler); }
   };
   sandbox.window = sandbox;
+  if (stored !== undefined) sandbox.localStorage = { getItem: (k) => (k === "tr_consent" ? stored : null) };
   if (injected) sandbox.google_tags_first_party = ["AW-18025240124"];
   vm.createContext(sandbox);
   vm.runInContext(SOURCE_JS, sandbox);
@@ -101,10 +102,37 @@ function run({ injected }) {
   };
 }
 
-test("o dataLayer recebe js e os dois config, nesta ordem", () => {
+test("o dataLayer recebe o consentimento padrão antes de js e dos dois config", () => {
   const page = run({ injected: false });
-  assert.deepEqual(page.dataLayerCommands().slice(1), ["config:GT-5DFB7B74", "config:AW-18025240124"]);
-  assert.equal(page.sandbox.dataLayer[0][0], "js");
+  const commands = page.dataLayerCommands();
+  assert.deepEqual(commands.filter((c) => !c.startsWith("js:")), [
+    "consent:default",
+    "set:ads_data_redaction",
+    "set:url_passthrough",
+    "config:GT-5DFB7B74",
+    "config:AW-18025240124"
+  ]);
+  assert.equal(page.sandbox.dataLayer[3][0], "js");
+});
+
+const consentDefault = (page) => JSON.parse(JSON.stringify(page.sandbox.dataLayer[0][2]));
+const ALL = (state) => ({ ad_storage: state, ad_user_data: state, ad_personalization: state, analytics_storage: state });
+
+test("consentimento: negado sem escolha guardada, e sem localStorage", () => {
+  assert.deepEqual(consentDefault(run({ injected: false })), ALL("denied"));
+  assert.deepEqual(consentDefault(run({ injected: false, stored: null })), ALL("denied"));
+  assert.deepEqual(consentDefault(run({ injected: false, stored: "{quebrado" })), ALL("denied"));
+});
+
+test("consentimento: aplica o aceite guardado e ignora o vencido", () => {
+  const now = Date.now();
+  const granted = run({ injected: false, stored: JSON.stringify({ v: 1, s: "granted", t: now }) });
+  assert.deepEqual(consentDefault(granted), ALL("granted"));
+  assert.equal(granted.sandbox.trConsentState, "granted");
+  const old = run({ injected: false, stored: JSON.stringify({ v: 1, s: "granted", t: now - 366 * 864e5 }) });
+  assert.deepEqual(consentDefault(old), ALL("denied"));
+  const denied = run({ injected: false, stored: JSON.stringify({ v: 1, s: "denied", t: now }) });
+  assert.deepEqual(consentDefault(denied), ALL("denied"));
 });
 
 test("sem injeção do Gateway (404, proxy desligado): carrega o gtag.js direto na hora", () => {
