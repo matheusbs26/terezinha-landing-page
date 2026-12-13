@@ -302,8 +302,9 @@ Preservado sem nenhuma mudança (mesmo ID, mesmo snippet, mesma posição).
 
 Passo a passo exato no [README](../README.md#cache-longo-dos-assets-versionados-passo-a-passo),
 com a regra, a conferência e como desfazer. Novo: `node tools/check-deploy.js`
-confere, depois de cada deploy, se o site no ar entrega para cada `?v=` o
-arquivo com aquele hash.
+confere, depois de cada deploy, se o site no ar entrega cada arquivo de
+`assets/v/` com o conteúdo que o hash do nome indica. A regra está ativa
+desde 13/12/2026 (ver "Cache Rule ativada" abaixo).
 
 #### Hash no nome do arquivo em vez de `?v=`: avaliação
 
@@ -377,6 +378,42 @@ A recomendação 2 foi implementada:
 - Custo: `assets/v/` tem ~4,9 MB na primeira vez (quase tudo fotos, que
   raramente mudam). Cada mudança de CSS acrescenta ~29 KB; de JS, ~6 KB.
 
+#### Cache Rule ativada (13/12/2026)
+
+Quem administra a Cloudflare criou a regra "Assets versionados (assets/v)"
+com a configuração do README: Edge TTL de 1 mês, ≥ 400 sem cache, Browser
+TTL de 1 ano. Conferido em produção no mesmo dia:
+
+- `node tools/check-deploy.js`: 80 arquivos conferidos, nenhum erro.
+- CSS, JS, fonte e imagem de `assets/v/` respondem com
+  `Cache-Control: max-age=31536000` e `cf-cache-status: HIT`, com `Age`
+  de alguns segundos depois do primeiro pedido.
+- Um 404 dentro de `assets/v/` sai `BYPASS` e sem `Cache-Control`: não fica
+  guardado nem na borda nem no navegador. Antes da regra, ficava 3 min na
+  borda.
+- HTML continua `DYNAMIC` com `max-age=600`. O Gateway continua injetado, e
+  `/4z3k/` continua `DYNAMIC` com `private, max-age=900`.
+- As 13 páginas (celular, toda coleta bloqueada): status certo, um único
+  carregamento do Google tag, CLS 0, fontes carregadas, `page_view` com UTM e
+  gclid, `whatsapp_click` com `service` e conversão com rótulo e valor
+  corretos.
+- O Gateway pede sozinho `googletagmanager.com/gtag/js?id=AW-…&gtg_health=1`.
+  É a verificação de saúde do Google, e não a reserva do `GTAG` (que usa
+  `id=GT-…` e não foi inserida). Não duplica coleta.
+- PageSpeed celular (2 baterias de 3 rodadas, 11:54–11:57 BRT):
+
+  | Página | Notas | LCP | TBT | CLS |
+  |---|---|---|---|---|
+  | Home | 70, 100, 100 / 100, 100, 100 | 1,4 s | 50–60 ms | 0 |
+  | Massagem relaxante | 99, 99, 100 / 99, 99, 100 | 1,5–1,8 s | 90 ms | 0 |
+  | Agendar | 70, 99, 99 / 100, 100, 100 | 1,5–1,8 s | 70 ms | 0 |
+
+  Os dois 70 foram a primeira rodada de cada página e não se repetiram. O
+  provável é cache frio no ponto da Cloudflare usado pelo PageSpeed, ou
+  variação do laboratório. Os dados de campo (CrUX, 28 dias) continuam
+  reprovados só no INP (215–225 ms), que reflete o período antes das
+  mudanças.
+
 ## Rollback
 
 O PR está em três commits, para desfazer só a parte com problema.
@@ -403,5 +440,72 @@ O PR está em três commits, para desfazer só a parte com problema.
 
 - **gtag.js duplicado:** resolvido no item 1 acima.
 - **Clarity:** ~390 ms de CPU no celular simulado. Mantido por decisão.
-- **Cache longo:** a regra da Cloudflare (README).
+- **Cache longo:** resolvido. A Cache Rule de `assets/v/` está ativa desde
+  13/12/2026 (README e item 6).
 - **Consentimento:** as opções do item 3.
+
+## Conclusão da etapa (13/12/2026)
+
+A etapa de otimização de desempenho e Cloudflare foi concluída em
+13/12/2026.
+
+**O que entrou no ar (PRs mesclados com autorização):**
+- **#28:** documentação.
+- **#29:** desempenho e INP. O clique no WhatsApp é enviado depois da próxima
+  pintura, com descarga em `visibilitychange`/`pagehide`.
+- **#30:** o gtag.js direto passou a ser só reserva do Google Tag Gateway, sem
+  coleta duplicada.
+- **#32:** hash no nome dos arquivos estáticos (`assets/v/`) e
+  `tools/check-deploy.js`.
+
+**Configuração da Cloudflare aplicada por quem administra a conta:**
+- Cache Rule "Assets versionados (assets/v)", com
+  `starts_with(http.request.uri.path, "/assets/v/")`.
+- Edge TTL de 1 mês; status ≥ 400 sem cache (No store); Browser TTL de 1 ano.
+- O resto da zona não mudou: proxy, SSL Full (Strict), Gateway injetado,
+  Rocket Loader desligado e Browser Cache TTL de 4 h fora de `assets/v/`.
+
+**Resultados:**
+- **PageSpeed celular, notas de laboratório:**
+
+  | Página | Antes da etapa | Depois de #29 e #30 | Com a Cache Rule |
+  |---|---|---|---|
+  | Home | 69 | 98–100 | 100 |
+  | Massagem relaxante | — | 99–100 | 99–100 |
+  | Agendar | — | 99–100 | 99–100 |
+
+  - "Antes da etapa" é o ponto de partida no topo deste arquivo, só da home.
+  - Com a Cache Rule, a primeira rodada da home e a do agendamento deram 70
+    uma vez cada, sem se repetir.
+  - CLS 0 nas três páginas; LCP de laboratório entre 1,3 e 1,8 s.
+- **Produção:**
+  - `check-deploy`: 80 de 80 arquivos íntegros;
+  - assets: `max-age=31536000` e `HIT`;
+  - 404 em `assets/v/`: sem cache;
+  - HTML: `DYNAMIC` com `max-age=600`;
+  - `/4z3k/`: inalterado.
+- **Rastreamento nas 13 páginas** (teste com a coleta bloqueada): `page_view`
+  com UTM e gclid, `whatsapp_click` com `service`, conversão
+  `C6WGCKnPhqQcELysjZND` com o valor certo e um único carregamento do Google
+  tag.
+
+**Validações manuais pendentes (quem administra as contas):**
+- **Tag Assistant**, na home e em `/agendar/`: GT-5DFB7B74, AW-18025240124 e
+  G-HVY4VPKT7V carregados pelo `/4z3k/`, sem tag em dobro. O clique no
+  WhatsApp deve gerar a conversão.
+- **Google Ads:** "Contato - whats" registrando, com volume diário sem dobrar
+  nem zerar.
+- **GA4:** `whatsapp_click` com `service` em Tempo real ou no DebugView, e
+  tráfego pago atribuído a google / cpc.
+- **Opcional na Cloudflare:** Browser Cache TTL da zona → "Respect Existing
+  Headers".
+
+**Próxima avaliação:**
+- Core Web Vitals de campo (CrUX) por volta de **10/01/2027**.
+- Hoje o campo reprova só no INP (215–225 ms). A janela é de 28 dias e ainda
+  inclui o período anterior às mudanças.
+
+**Fora desta etapa:**
+- O banner de consentimento (PR #31) continua como proposta em rascunho.
+- Ele depende de aprovação, revisão jurídica e decisão sobre o Clarity e o
+  Consent Mode.

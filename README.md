@@ -144,9 +144,18 @@ Regras:
     10 min) ainda pede os nomes antigos. O resto é apagado de `assets/v/`.
     Um arquivo que deixou de ser citado fica com as versões que tinha; para
     tirá-lo de vez, apague a entrada dele no registro e rode o build.
-  - **Hoje** o navegador recebe `max-age=14400` (4 h), porque o "Browser
-    Cache TTL" da zona sobrepõe os 10 min do GitHub. O PageSpeed aponta isso
-    como "cache curto".
+  - Desde 13/12/2026 a Cache Rule "Assets versionados (assets/v)" está
+    ativa (configuração abaixo). Os arquivos de `assets/v/` chegam ao
+    navegador com `Cache-Control: max-age=31536000` (1 ano) e ficam na borda
+    da Cloudflare por 1 mês (`cf-cache-status: HIT`, `Age` crescente). O
+    GitHub ainda manda um `Expires` de 10 min, que o navegador ignora porque
+    o `max-age` tem prioridade.
+  - Um 404 dentro de `assets/v/` não fica guardado: `cf-cache-status: BYPASS`
+    e nenhum `Cache-Control`.
+  - O que fica fora de `assets/v/` (`site.webmanifest`, `og-image.jpg`, o
+    `logo-mark.png` do JSON-LD e os originais de `assets/`) continua com o
+    "Browser Cache TTL" da zona, de 4 h. Um 404 fora de `assets/v/` sai
+    `DYNAMIC`.
   - Por que no nome e não em `?v=`: o CDN do GitHub ignora a query string.
     Com `?v=`, uma URL nova pedida antes do deploy recebia 200 com o arquivo
     **antigo**, e a regra abaixo guardaria isso por um mês. Com o hash no
@@ -156,9 +165,24 @@ Regras:
 
 #### Cache longo dos assets versionados (passo a passo)
 
-Quem administra a Cloudflare faz isto **depois** do merge e do deploy da
-mudança para `assets/v/`. Antes disso as páginas no ar não citam nada dessa
-pasta, e a regra não teria efeito. A regra vale **só** para `assets/v/`, onde
+**Situação:** a regra foi criada e ativada em 13/12/2026 por quem administra
+a Cloudflare, com:
+
+| Campo | Valor |
+|---|---|
+| Nome | `Assets versionados (assets/v)` |
+| Expressão | `(starts_with(http.request.uri.path, "/assets/v/"))` |
+| Cache eligibility | Eligible for cache |
+| Edge TTL | Ignore cache-control header → 1 month |
+| Status code TTL | Greater than or equal to 400 → No store |
+| Browser TTL | Override origin → 1 year |
+| Demais opções | padrão |
+
+"Greater than or equal to 400" equivale à faixa 400–599 do passo 6: cobre
+404 e 5xx. Os passos abaixo servem para recriar a regra, se for preciso.
+
+A regra só tem efeito depois do deploy da mudança para `assets/v/`, porque
+antes disso as páginas no ar não citam nada dessa pasta. Ela vale **só** para `assets/v/`, onde
 o conteúdo de cada URL nunca muda; os originais de `assets/` continuam com o
 cache de hoje. Avaliação em
 [docs/desempenho.md](docs/desempenho.md#hash-no-nome-do-arquivo-em-vez-de-v-avaliação).
@@ -195,7 +219,10 @@ cache de hoje. Avaliação em
 
    Esperado: `cache-control: max-age=31536000` e, a partir da segunda
    requisição, `cf-cache-status: HIT`. O HTML continua `DYNAMIC` e
-   `max-age=600`, e `/4z3k/` continua `DYNAMIC`.
+   `max-age=600`, e `/4z3k/` continua `DYNAMIC` (`private, max-age=900`).
+   Um nome inexistente dentro de `assets/v/` deve dar 404 com
+   `cf-cache-status: BYPASS` e sem `Cache-Control`. Conferido assim em
+   13/12/2026.
 10. Opcional: **Caching → Configuration → Browser Cache TTL** → *Respect
     Existing Headers*. Afeta só o que fica fora de `assets/v/` (`site.webmanifest`,
     `og-image.jpg` e o `logo-mark.png` do JSON-LD), que passa de 4 h para os
