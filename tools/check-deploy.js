@@ -42,9 +42,9 @@ for (const m of fs.readFileSync(path.join(ROOT, "assets/css/style.min.css"), "ut
   refs.add(`assets/${m[1]}?v=${m[2]}`);
 }
 
-(async () => {
+async function main() {
   let bad = 0;
-  for (const ref of [...refs].sort()) {
+  for (const ref of [...refs].sort((x, y) => x.localeCompare(y))) {
     const expected = ref.split("?v=")[1];
     const res = await fetch(`${BASE}/${ref}`);
     const body = Buffer.from(await res.arrayBuffer());
@@ -55,4 +55,9 @@ for (const m of fs.readFileSync(path.join(ROOT, "assets/css/style.min.css"), "ut
   }
   console.log(bad ? `\n${bad} arquivo(s) diferente(s) do esperado.` : `\n${refs.size} arquivos conferidos.`);
   process.exit(bad ? 1 : 0);
-})();
+}
+
+main().catch((err) => {
+  console.error(`Falha ao conferir ${BASE}: ${err.message}`);
+  process.exit(1);
+});
