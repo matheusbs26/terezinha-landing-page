@@ -1657,9 +1657,20 @@ function minifyCss(css) {
     .trim();
 }
 
+/*
+ * Conteúdo de um arquivo de assets/ como fica no repositório. CSS e JS são
+ * texto, e o .gitattributes grava texto com LF: um editor que salve com CRLF
+ * daria aqui um hash diferente do arquivo que chega ao GitHub. Por isso o
+ * hash e a cópia em assets/v/ usam o texto com LF. Fontes e imagens vão como
+ * estão.
+ */
+const assetBytes = (relativePath) => {
+  const bytes = fs.readFileSync(path.join(ROOT, relativePath));
+  return /\.(css|js)$/.test(relativePath) ? Buffer.from(bytes.toString("utf8").replace(/\r\n/g, "\n"), "utf8") : bytes;
+};
+
 /** Hash curto do conteúdo do arquivo: muda só quando o arquivo muda. */
-const assetHash = (relativePath) =>
-  crypto.createHash("sha256").update(fs.readFileSync(path.join(ROOT, relativePath))).digest("hex").slice(0, 10);
+const assetHash = (relativePath) => crypto.createHash("sha256").update(assetBytes(relativePath)).digest("hex").slice(0, 10);
 
 /*
  * Versionamento ("cache busting") com o hash no NOME do arquivo.
@@ -1713,7 +1724,7 @@ function hashedAsset(relativePath) {
   const targetFile = path.join(ROOT, target);
   if (!fs.existsSync(targetFile) || assetHash(target) !== hash) {
     fs.mkdirSync(path.dirname(targetFile), { recursive: true });
-    fs.copyFileSync(source, targetFile);
+    fs.writeFileSync(targetFile, assetBytes(relativePath));
   }
   const known = versions[relativePath] || [];
   if (known[0] !== hash) versions[relativePath] = [hash, ...known.filter((h) => h !== hash)].slice(0, KEEP_VERSIONS);

@@ -18,7 +18,12 @@ const crypto = require("node:crypto");
 
 const ROOT = path.join(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8");
-const hash = (file) => crypto.createHash("sha256").update(fs.readFileSync(path.join(ROOT, file))).digest("hex").slice(0, 10);
+// Como no build: CSS e JS com LF (como o .gitattributes grava), o resto como está.
+const bytes = (file) => {
+  const raw = fs.readFileSync(path.join(ROOT, file));
+  return /\.(css|js)$/.test(file) ? Buffer.from(raw.toString("utf8").replace(/\r\n/g, "\n"), "utf8") : raw;
+};
+const hash = (file) => crypto.createHash("sha256").update(bytes(file)).digest("hex").slice(0, 10);
 
 /** Todas as páginas publicadas: a home, a 404 e cada pasta com index.html. */
 const PAGES = [
