@@ -24,6 +24,13 @@ Este arquivo traz só as regras. Os detalhes estão em:
   os sitelinks em `docs/` e os trechos marcados do `index.html` são gerados
   por `node tools/build.js` a partir de `tools/services.js`. Edite a fonte, não
   a saída.
+- O CSS se edita em `assets/css/style.css`; o `style.min.css` é gerado. Depois
+  de mudar CSS, JS, fontes ou imagens de `assets/`, rode o build: ele atualiza
+  o `?v=<hash>` de cada arquivo em todas as páginas, inclusive na home e na
+  política de privacidade. Detalhes de desempenho em
+  [docs/desempenho.md](docs/desempenho.md).
+- Não pedir em produção uma URL `?v=` nova antes do deploy dela (a Cloudflare
+  guardaria o arquivo antigo). Depois do deploy, `node tools/check-deploy.js`.
 - Não alterar preços, dados do negócio, avaliações ou URLs sem pedido
   explícito. Não inventar resultados nem depoimentos.
 - Instagram oficial: só `@terezinhamassoterapia`.
@@ -35,6 +42,8 @@ Este arquivo traz só as regras. Os detalhes estão em:
   rótulo `C6WGCKnPhqQcELysjZND`.
 - Um único `gtag.js` por página e um único listener de clique no WhatsApp
   (`assets/js/script.js`). Não acrescentar snippet de conversão no HTML.
+- O envio do clique sai depois da próxima pintura (INP), com descarga em
+  `visibilitychange`/`pagehide`. Não volte a chamar o `gtag` dentro do clique.
 - Não trocar o `src` do gtag.js para `/4z3k/` e não colar no código o bloco do
   Gateway.
 - Não instalar tags novas, não mudar eventos, Consent Mode ou Clarity, e não
