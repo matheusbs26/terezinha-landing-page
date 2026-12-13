@@ -25,11 +25,17 @@ const path = require("node:path");
 const crypto = require("node:crypto");
 
 const ROOT = path.join(__dirname, "..");
-// Só o site ou um servidor local: o script não deve servir para pedir outra URL qualquer.
-const ALLOWED = /^(https:\/\/terezinharamos\.com\.br|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/;
-const BASE = (process.argv[2] || "https://terezinharamos.com.br").replace(/\/$/, "");
-if (!ALLOWED.test(BASE)) {
-  console.error(`Endereço não aceito: ${BASE}. Use https://terezinharamos.com.br ou http://localhost:<porta>.`);
+// Só o site ou um servidor local: o endereço é montado com valores fixos
+// deste script (o de produção, ou localhost com a porta em número), nunca com
+// o texto recebido, para o script não servir para pedir outra URL qualquer.
+const PROD = "https://terezinharamos.com.br";
+const arg = (process.argv[2] || PROD).replace(/\/$/, "");
+const local = arg.match(/^http:\/\/(?:localhost|127\.0\.0\.1):(\d{2,5})$/);
+let BASE = PROD;
+if (local) {
+  BASE = `http://localhost:${Number.parseInt(local[1], 10)}`;
+} else if (arg !== PROD) {
+  console.error(`Endereço não aceito: ${arg}. Use ${PROD} ou http://localhost:<porta>.`);
   process.exit(2);
 }
 
