@@ -12,14 +12,13 @@
  *   página: dá para tocar no WhatsApp sem responder (fica negado).
  * - O link "Preferências de cookies" do rodapé reabre o banner. Recusar
  *   depois de ter aceitado apaga os cookies do Google e do Clarity.
- * - O banner é fixo no rodapé da tela (position: fixed): aparecer ou sumir
- *   não desloca o layout (CLS).
- * - No celular ele só abre quando o hero sai da tela (o mesmo momento em que
- *   aparece o botão flutuante do WhatsApp, que sobe acima dele). Assim o
- *   botão de WhatsApp do hero nunca fica coberto na primeira tela. Até a
- *   escolha, o consentimento continua negado. No desktop o banner é um cartão
- *   à esquerda que não cobre nada e abre na hora; também abre na hora nas
- *   páginas sem hero.
+ * - O banner abre já no primeiro acesso, em todas as telas, e é fixo
+ *   (position: fixed): aparecer ou sumir não desloca o layout (CLS 0).
+ * - No celular ele é um cartão logo abaixo do cabeçalho. Ali, na primeira
+ *   tela, fica sobre a foto do hero (que no celular vem antes do texto), e
+ *   não sobre o botão de WhatsApp do hero, o do cabeçalho ou o flutuante, que
+ *   fica no rodapé da tela. No desktop é o mesmo cartão, à direita, sobre a
+ *   foto do hero (o botão do hero fica na coluna da esquerda).
  */
 (function () {
   var KEY = "tr_consent";
@@ -75,9 +74,12 @@
     if (state === "denied") clearTrackingCookies();
   }
 
-  function setBannerOffset() {
+  // No celular o cartão fica logo abaixo do cabeçalho (sticky). A altura do
+  // cabeçalho é lida uma vez ao abrir e a cada resize, não no scroll.
+  function setBannerTop() {
     if (!banner) return;
-    document.documentElement.style.setProperty("--consent-h", banner.offsetHeight + "px");
+    var header = document.querySelector(".site-header");
+    if (header) document.documentElement.style.setProperty("--consent-top", header.offsetHeight + "px");
   }
 
   function hideBanner() {
@@ -103,7 +105,7 @@
     banner.setAttribute("role", "region");
     banner.setAttribute("aria-label", "Preferências de cookies");
     banner.innerHTML =
-      '<p>Usamos cookies do Google e do Microsoft Clarity para medir visitas e anúncios. ' +
+      '<p>Podemos usar cookies do Google e do Microsoft Clarity para medir visitas e anúncios? ' +
       '<a href="/politica-de-privacidade/#cookies">Saiba mais</a></p>' +
       '<div class="consent-actions">' +
       '<button type="button" class="consent-btn" data-consent-choice="denied">Recusar</button>' +
@@ -115,7 +117,7 @@
     });
     document.body.appendChild(banner);
     document.documentElement.classList.add("consent-open");
-    requestAnimationFrame(setBannerOffset);
+    requestAnimationFrame(setBannerTop);
     if (focusFirst) banner.querySelector("button").focus();
   }
 
@@ -125,25 +127,7 @@
     event.preventDefault();
     showBanner(true);
   });
-  window.addEventListener("resize", setBannerOffset, { passive: true });
+  window.addEventListener("resize", setBannerTop, { passive: true });
 
-  function showWhenHeroLeaves() {
-    var hero = document.querySelector(".hero");
-    var isDesktop = window.matchMedia && window.matchMedia("(min-width: 720px)").matches;
-    if (isDesktop || !hero || !("IntersectionObserver" in window)) {
-      showBanner(false);
-      return;
-    }
-    var observer = new IntersectionObserver(
-      function (entries) {
-        if (entries[entries.length - 1].isIntersecting || readChoice()) return;
-        observer.disconnect();
-        showBanner(false);
-      },
-      { rootMargin: "-80px 0px 0px 0px" } // igual ao botão flutuante (script.js)
-    );
-    observer.observe(hero);
-  }
-
-  if (!readChoice()) showWhenHeroLeaves();
+  if (!readChoice()) showBanner(false);
 })();

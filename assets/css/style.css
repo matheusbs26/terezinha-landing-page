@@ -1201,36 +1201,39 @@ address { font-style: normal; }
 }
 
 /* ========== Banner de cookies (proposta, docs/consentimento.md) ==========
-   Fixo na tela: aparecer ou sumir não desloca o conteúdo (CLS 0). Claro, para
-   não se confundir com o hero escuro. No celular é uma faixa baixa colada no
-   rodapé da tela, que deixa o botão de WhatsApp do hero à vista, e o botão
-   flutuante sobe acima dela; no desktop é um cartão à esquerda. */
+   Abre já no primeiro acesso. Fixo na tela: aparecer ou sumir não desloca o
+   conteúdo (CLS 0). Claro, para não se confundir com o hero escuro.
+   No celular é um cartão logo abaixo do cabeçalho (--consent-top, medido pelo
+   consent.js): na primeira tela ele fica sobre a foto do hero, e o botão de
+   WhatsApp do hero, o do cabeçalho e o flutuante (no rodapé da tela) ficam à
+   vista. Fica abaixo do cabeçalho na pilha (z-index 99), então o menu aberto
+   passa por cima. No desktop é o mesmo cartão, à direita, sobre a foto do
+   hero: o botão do hero fica na coluna da esquerda e o flutuante, no canto
+   inferior direito. */
 .consent-banner {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 100;
+  top: calc(var(--consent-top, 64px) + 8px);
+  left: 8px;
+  right: 8px;
+  z-index: 99;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
-  padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
-  border-top: 1px solid var(--sand);
-  border-radius: var(--radius) var(--radius) 0 0;
+  gap: 10px;
+  padding: 10px 10px 10px 14px;
+  border: 1px solid var(--sand);
+  border-radius: var(--radius);
   background: var(--cream);
   color: var(--ink);
-  box-shadow: 0 -10px 30px -12px rgba(27, 26, 23, 0.45);
-  font-size: 0.82rem;
-  line-height: 1.4;
+  box-shadow: 0 12px 30px -12px rgba(27, 26, 23, 0.55);
+  font-size: 0.8rem;
+  line-height: 1.35;
 }
-.consent-banner p { margin: 0; color: inherit; flex: 1 1 260px; }
+.consent-banner p { margin: 0; color: inherit; flex: 1 1 auto; min-width: 0; }
 .consent-banner a { color: var(--gold-deep); text-decoration: underline; }
-.consent-actions { display: flex; gap: 10px; flex: 1 1 auto; }
+.consent-actions { display: flex; gap: 8px; flex: 0 0 auto; }
 .consent-btn {
-  flex: 1 1 0;
   min-height: 44px;
-  padding: 0 18px;
+  padding: 0 12px;
   border: 1px solid var(--ink);
   border-radius: 999px;
   background: transparent;
@@ -1241,21 +1244,18 @@ address { font-style: normal; }
 }
 .consent-btn:hover { background: rgba(27, 26, 23, 0.06); }
 .consent-btn:focus-visible { outline: 2px solid var(--gold-deep); outline-offset: 2px; }
-@media (max-width: 719px) {
-  .consent-open .whatsapp-float { bottom: calc(var(--consent-h, 0px) + 16px); }
-}
 @media (min-width: 720px) {
   .consent-banner {
-    left: 22px;
-    right: auto;
-    bottom: 22px;
-    max-width: 520px;
-    padding: 14px 18px;
-    border: 1px solid var(--sand);
-    border-radius: var(--radius);
+    top: calc(var(--consent-top, 76px) + 16px);
+    left: auto;
+    right: 22px;
+    max-width: 560px;
+    gap: 16px;
+    padding: 14px 14px 14px 18px;
     box-shadow: var(--shadow);
     font-size: 0.88rem;
   }
+  .consent-btn { padding: 0 18px; }
 }
 
 /* ========== Reveal on scroll ========== */

@@ -50,9 +50,8 @@ function load({ stored, cookies = [], desktop = true, hero = false, gatedClarity
     removeChild(el) { body.children.splice(body.children.indexOf(el), 1); el.parentNode = null; }
   };
 
-  const observers = [];
   const document = {
-    querySelector: (sel) => (sel === ".hero" && hero ? {} : null),
+    querySelector: (sel) => (sel === ".hero" && hero ? {} : sel === ".site-header" ? { offsetHeight: 64 } : null),
     body,
     documentElement: {
       classList: { add: (c) => htmlClasses.add(c), remove: (c) => htmlClasses.delete(c) },
@@ -77,11 +76,6 @@ function load({ stored, cookies = [], desktop = true, hero = false, gatedClarity
     },
     requestAnimationFrame: (fn) => fn(),
     matchMedia: () => ({ matches: desktop }),
-    IntersectionObserver: function (cb, opts) {
-      const o = { cb, opts, disconnected: false, observe() {}, disconnect() { o.disconnected = true; } };
-      observers.push(o);
-      return o;
-    },
     setTimeout: (fn) => timers.push(fn),
     addEventListener: () => {},
     gtag: (...args) => calls.push(["gtag", ...args]),
@@ -123,8 +117,7 @@ function load({ stored, cookies = [], desktop = true, hero = false, gatedClarity
     cookies: () => cookieJar.slice(),
     cookieWrites,
     htmlClasses,
-    cssVars,
-    heroVisible: (isIntersecting) => observers.forEach((o) => !o.disconnected && o.cb([{ isIntersecting }]))
+    cssVars
   };
 }
 
@@ -142,31 +135,28 @@ test("sem escolha guardada: mostra o banner e não chama gtag nem Clarity", () =
   assert.match(page.banner().innerHTML, /data-consent-choice="granted">Aceitar/);
   assert.match(page.banner().innerHTML, /href="\/politica-de-privacidade\/#cookies"/);
   assert.ok(page.htmlClasses.has("consent-open"));
-  assert.equal(page.cssVars["--consent-h"], "120px");
   assert.equal(page.banner().focused, false, "no carregamento o foco não é roubado");
   page.flush();
   assert.deepEqual(page.calls(), []);
 });
 
-test("celular com hero: o banner espera o hero sair da tela", () => {
+test("primeiro acesso: o banner abre na hora no celular (com ou sem hero) e no desktop", () => {
+  for (const desktop of [false, true]) {
+    for (const hero of [false, true]) {
+      assert.ok(load({ desktop, hero }).banner(), `desktop=${desktop} hero=${hero}`);
+    }
+  }
+});
+
+test("celular: o banner fica logo abaixo do cabeçalho (altura medida)", () => {
   const page = load({ desktop: false, hero: true });
-  assert.equal(page.banner(), null, "não cobre o botão do hero na primeira tela");
-  page.heroVisible(true);
+  assert.equal(page.cssVars["--consent-top"], "64px");
+});
+
+test("o link do rodapé abre o banner mesmo depois de escolher", () => {
+  const page = load({ desktop: false, hero: true });
+  page.press("granted");
   assert.equal(page.banner(), null);
-  page.heroVisible(false);
-  assert.ok(page.banner(), "abre quando o hero sai");
-  page.heroVisible(true);
-  page.heroVisible(false);
-  assert.equal(page.banner() !== null, true);
-});
-
-test("celular sem hero (política, 404): abre na hora; desktop com hero também", () => {
-  assert.ok(load({ desktop: false, hero: false }).banner());
-  assert.ok(load({ desktop: true, hero: true }).banner());
-});
-
-test("celular: quem abre pelo rodapé antes de rolar vê o banner na hora", () => {
-  const page = load({ desktop: false, hero: true });
   page.openFromFooter();
   assert.ok(page.banner());
 });

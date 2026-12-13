@@ -47,20 +47,27 @@ WhatsApp e sem piorar as métricas de desempenho.
 
 **3. O banner** (`assets/js/consent.js` e CSS em `style.css`):
 
-- Texto: "Usamos cookies do Google e do Microsoft Clarity para medir visitas e
-  anúncios. Saiba mais". Botões **Recusar** e **Aceitar** com o mesmo peso
-  visual.
+- Texto: "Podemos usar cookies do Google e do Microsoft Clarity para medir
+  visitas e anúncios? Saiba mais". Botões **Recusar** e **Aceitar** com o
+  mesmo peso visual.
 - O banner não bloqueia a página: dá para navegar e tocar no WhatsApp sem
   responder. Sem resposta, fica tudo negado.
-- **No celular**, só abre quando o hero sai da tela (o mesmo momento em que
-  aparece o botão flutuante do WhatsApp). Na primeira versão ele abria na
-  carga e cobria o botão "Agendar no WhatsApp" do hero: nas medições, em
-  360×780, 375×667 e na home em todos os tamanhos.
-  - Agora é uma faixa clara de 109 px no rodapé da tela, e o botão flutuante
-    sobe acima dela.
-  - Na política de privacidade e na 404, que não têm hero, abre na carga.
-- **No desktop**, é um cartão à esquerda que abre na carga e não cobre nenhum
-  botão.
+- **Abre já no primeiro acesso**, em todas as telas e páginas.
+- **Posição:** um cartão logo abaixo do cabeçalho (91–108 px de altura no
+  celular), sobre a foto do hero. No celular a foto vem antes do texto, então
+  o cartão não chega ao título nem ao botão "Agendar no WhatsApp". No desktop
+  fica à direita, sobre a foto; o botão do hero fica na coluna da esquerda.
+  Ficam sempre à vista o botão do cabeçalho, o do hero e o flutuante (no
+  canto inferior).
+- **Histórico:**
+  - 1ª versão: faixa no rodapé da tela, aberta na carga. Cobria o botão do
+    hero no celular.
+  - 2ª versão: abria só depois de o hero sair da tela. Não cobria nada, mas
+    as opções não estavam disponíveis no primeiro acesso.
+  - Num cartão no canto inferior esquerdo do desktop, ele cobria o botão do
+    hero em telas baixas (1024×600, 1280×640, 800×600).
+- O menu do celular, aberto, passa por cima do cartão (`z-index` 99, abaixo
+  do cabeçalho).
 - É `position: fixed`: aparecer ou sumir não desloca nada (CLS 0).
 - A escolha fica no `localStorage` (`tr_consent`), não em cookie. Vale 12
   meses; depois o banner volta.
@@ -115,7 +122,8 @@ WhatsApp e sem piorar as métricas de desempenho.
 
 - **Unitários:** `tests/consent.test.js` e `tests/gtag.test.js` (`npm test`:
   67 testes).
-  - Banner: aparece sem escolha e espera o hero sair no celular.
+  - Banner: aparece no primeiro acesso, no celular e no desktop, logo abaixo
+    do cabeçalho (altura medida).
   - Aceitar e Recusar atualizam o Google e o Clarity depois da pintura.
   - Recusar apaga só os cookies de medição.
   - Uma escolha guardada esconde o banner; a escolha vencida o traz de volta.
@@ -137,10 +145,17 @@ Toda coleta foi bloqueada antes de sair.
 
 - **Gateway:** continua principal. Com a injeção, o `gtag.js` direto não
   carrega; os hits passam por `/4z3k/`.
-- **Banner no celular**, em 360×780, 375×667, 390×844 e 412×915:
-  - fechado na carga das páginas com hero;
-  - abre ao rolar; o botão flutuante fica acima dele;
-  - CLS 0 em todas.
+- **Banner na primeira tela.** Medido em 13 tamanhos (celular 360×640 a
+  414×736; desktop 720×900 a 1920×1080) e 4 páginas (home, massagem
+  relaxante, agendar, política):
+  - nenhum botão de WhatsApp coberto, e CLS 0 em todos;
+  - no celular o cartão fica inteiro dentro da foto do hero.
+- **Depois de rolar** até um ponto qualquer, um botão do meio da página pode
+  estar passando por baixo do cartão naquele instante, como com qualquer
+  banner fixo. Basta rolar um pouco ou responder. O botão flutuante nunca
+  fica coberto.
+- **LCP:** continua a foto do hero, e não o banner. Lighthouse local no
+  celular: 91 a 99 em `/massagem-relaxante/` e 95 na home, CLS 0.
 
 **Lighthouse** (localhost, coleta bloqueada; base = PR #30). Mediana de 3
 rodadas no celular:
@@ -158,8 +173,9 @@ rodadas no celular:
   - O ganho vem de o Clarity não carregar sem aceite. O Lighthouse não
     aceita cookies, então mede o visitante que não respondeu.
   - Para quem aceita, o custo do Clarity volta a ser o de hoje.
-  - No celular, o Lighthouse não rola a página, então não vê o banner. Ele
-    foi medido à parte (acima).
+  - O Lighthouse da tabela foi rodado com a versão anterior do banner (que
+    abria só ao rolar). Com o banner na primeira tela, o LCP continua sendo
+    a foto do hero (acima).
 
 ## Rollback
 

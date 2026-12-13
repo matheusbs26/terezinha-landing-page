@@ -54,8 +54,9 @@ Este arquivo traz só as regras. Os detalhes estão em:
   alterar a política de privacidade sem aprovação.
 - Banner de cookies ([docs/consentimento.md](docs/consentimento.md)): o
   `gtag('consent', 'default')` fica antes de qualquer `config`, e o Clarity só
-  carrega com aceite (`trLoadClarity`). No celular, o banner não pode cobrir o
-  botão de WhatsApp do hero.
+  carrega com aceite (`trLoadClarity`). O banner abre no primeiro acesso e não
+  pode cobrir nenhum botão de WhatsApp na primeira tela (fica abaixo do
+  cabeçalho, sobre a foto do hero).
 - Nunca enviar dado pessoal ou de saúde em eventos.
 
 ## Autorização
