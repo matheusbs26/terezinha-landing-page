@@ -292,6 +292,55 @@ com a regra, a conferência e como desfazer. Novo: `node tools/check-deploy.js`
 confere, depois de cada deploy, se o site no ar entrega para cada `?v=` o
 arquivo com aquele hash.
 
+#### Hash no nome do arquivo em vez de `?v=`: avaliação
+
+Hoje: `style.min.css?v=0a1b2c3d4e`. Alternativa: `style.min.0a1b2c3d4e.css`.
+
+**O risco que motiva a troca:** o CDN do GitHub ignora a query string e
+entrega o arquivo que tiver para qualquer `?v=`. Se uma URL `?v=novo` for
+pedida antes de o arquivo novo estar no ar, a resposta é **200 com o conteúdo
+antigo**. Com a regra de cache longo, a Cloudflare guardaria isso por um mês e
+o navegador por um ano. Quando isso pode acontecer:
+
+- alguém pede em produção uma URL gerada localmente antes do deploy. Aconteceu
+  neste PR, no teste do `check-deploy.js`; sem a regra, a borda descarta em
+  10 min. Agora há regra escrita contra isso (AGENTS.md e README);
+- divergência entre nós do CDN do GitHub nos segundos do deploy. Não medido.
+  O HTML e os assets saem no mesmo deploy, e a Cloudflare não guarda HTML,
+  então a janela é pequena.
+
+**Com o hash no nome**, um pedido antecipado dá **404**, não o conteúdo
+antigo. Com a exceção de status da regra (400–599 sem cache), esse 404 não
+fica guardado, e a URL passa a funcionar sozinha depois do deploy. O
+envenenamento deixa de ser possível por construção.
+
+**O que custa:**
+
+| Ponto | `?v=` (hoje) | Hash no nome |
+| --- | --- | --- |
+| Pedido antes do deploy | 200 com conteúdo antigo (envenena) | 404 (não envenena, com a exceção 400–599) |
+| HTML antigo em cache (até 10 min) ou aba aberta | pede `?v=velho`; recebe o antigo ou o novo, nunca 404 | pede o arquivo velho: **404 se ele tiver sido apagado** |
+| Arquivos antigos | não existem | é preciso **manter pelo menos a versão anterior** de cada arquivo por alguns dias, senão quem tem o HTML antigo fica sem CSS |
+| Repositório | um arquivo por asset | cada mudança cria um arquivo novo (CSS ~29 KB, JS ~6 KB; fotos raramente mudam), mais um passo de limpeza |
+| Build | reescreve só as referências | renomeia arquivos, reescreve `url()` das fontes, `srcset`, `imagesrcset` e preloads, e mantém sem hash o que é citado de fora (`og-image.jpg`, ícones do `site.webmanifest`, logo do JSON-LD) |
+| Purga | por URL com `?v=` | por URL do arquivo |
+
+**Recomendação:**
+
+1. Para o #29, manter o `?v=`. Ele já é seguro **sem** a regra de cache longo
+   (a borda respeita os 10 min do GitHub), e o ganho do PageSpeed vem do
+   resto.
+2. **Ligar a regra de cache longo só depois de migrar para o hash no nome**,
+   num PR próprio, com: arquivos `nome.<hash>.ext` gerados pelo build; a
+   versão anterior mantida (o build guarda os arquivos citados pelo HTML do
+   commit anterior e apaga os mais velhos); `tests/performance.test.js`
+   adaptado; e o `check-deploy.js` conferindo os nomes.
+3. Se a regra for ligada antes da migração, ela funciona, mas depende de
+   disciplina: nunca pedir uma URL nova antes do deploy e rodar o
+   `check-deploy.js` depois de cada um.
+4. Em qualquer caso, a regra deve ter a exceção **400–599 → No store**
+   (README).
+
 ## Rollback
 
 O PR está em três commits, para desfazer só a parte com problema.

@@ -150,6 +150,13 @@ Quem administra a Cloudflare faz isto **depois** do merge e do deploy desta
 mudança. Antes disso as páginas no ar ainda citam os arquivos sem `?v=`, e a
 regra não teria efeito.
 
+> **Recomendação:** esperar a troca do `?v=` pelo hash no nome do arquivo
+> antes de ligar esta regra. Com `?v=`, um pedido feito antes do deploy
+> guardaria o arquivo antigo com o hash novo por um mês. Com o hash no nome,
+> esse pedido dá 404, que a exceção do passo 6 não guarda. Avaliação completa
+> em [docs/desempenho.md](docs/desempenho.md#hash-no-nome-do-arquivo-em-vez-de-v-avaliação).
+> Se a regra for ligada antes, siga à risca o `check-deploy.js` abaixo.
+
 1. Confirmar que o deploy terminou: `node tools/check-deploy.js` deve
    terminar com "N arquivos conferidos" e sem `ERRO`.
 2. Cloudflare → zona `terezinharamos.com.br` → **Caching → Cache Rules →
@@ -167,7 +174,10 @@ regra não teria efeito.
 
 5. **Cache eligibility:** *Eligible for cache*.
 6. **Edge TTL:** *Ignore cache-control header and use this TTL* → **1 month**.
-   (No plano Free o mínimo é 2 h; 1 mês é permitido.)
+   (No plano Free o mínimo é 2 h; 1 mês é permitido.) Logo abaixo, em
+   **Status code TTL** → *Add*: *Scope* **Range**, *From* **400**, *To*
+   **599**, *Duration* **No store**. Sem isso, um 404 ou um erro do GitHub
+   numa URL `?v=` ficaria guardado por um mês.
 7. **Browser TTL:** *Override origin* → **1 year**.
 8. Deixar o resto como está (Cache key, Serve stale etc.). **Deploy**.
 9. Conferir (sem cache no navegador, ou com `curl`):
