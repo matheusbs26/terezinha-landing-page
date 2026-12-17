@@ -71,7 +71,7 @@ const SITE = {
   ]
 };
 
-/** Depoimentos reais do perfil da Terezinha no Google (5,0 ★ · 28 avaliações). */
+/** Depoimentos reais do perfil da Terezinha no Google (5,0 ★ · 32 avaliações). */
 const REVIEWS = {
   ana: {
     quote:
